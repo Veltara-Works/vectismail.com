@@ -21,8 +21,8 @@
   "overrides": {
     "vite": "~8.4.6",
     "js-yaml": "^4.2.0",
-    "postcss": "^8.5.15",
-    "devalue": "^5.8.1",
+    "postcss": "^8.5.35",
+    "devalue": "^6.0.4",
     "postcss-selector-parser": "^7.1.8",
     "unifont": {
       "undici": "8.12.2"
