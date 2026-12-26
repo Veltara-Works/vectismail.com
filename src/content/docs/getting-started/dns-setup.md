@@ -84,6 +84,14 @@ example.com.  IN  TXT  "v=spf1 a mx ip4:203.0.113.10 -all"
 - `ip4:203.0.113.10` — explicitly allows your server IP
 - `-all` — reject all other senders (use `~all` for soft-fail during testing)
 
+Add a second SPF record for the mail hostname itself. Vectis sends password resets and alerts from `noreply@mail.example.com`, which the record above doesn't cover:
+
+```dns
+mail.example.com.  IN  TXT  "v=spf1 a -all"
+```
+
+If the hostname already has an SPF record, add `a` to it instead of publishing a second one. See [SPF for the server's own hostname](/guides/deliverability/#spf-for-the-servers-own-hostname).
+
 ### DKIM Record
 
 Vectis automatically generates a DKIM key pair when you add a domain. The DNS record is shown in the dashboard under **Domains** → **DKIM**.

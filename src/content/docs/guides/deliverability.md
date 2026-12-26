@@ -71,6 +71,20 @@ dig -x 203.0.113.10 +short
 # Should return: mail.example.com.
 ```
 
+### SPF for the server's own hostname
+
+Your server also sends email of its own: password resets, and backup and certificate alerts. These come from `noreply@` your mail hostname (`noreply@mail.example.com`), not from one of your hosted domains, and the SPF record for `example.com` doesn't cover `mail.example.com`. Without a record of its own, other providers may reject those emails or send them to spam, and you may not find out until you need a password reset.
+
+Publish one SPF record on the hostname:
+
+```dns
+mail.example.com.  IN  TXT  "v=spf1 a -all"
+```
+
+`a` allows the addresses the hostname points to, which is your server. If the hostname already has an SPF record, add `a` to that one, before the final `all`. Two SPF records on one name count as an error.
+
+From v0.1.69, the **System emails** card on the dashboard's **Deliverability** page checks this for super admins, and shows the record to add if one is missing.
+
 For a detailed walkthrough, see [DKIM, SPF & DMARC configuration](/guides/dkim-spf-dmarc/).
 
 ### Vectis deliverability checker
@@ -283,6 +297,7 @@ Use this checklist when setting up a new domain on Vectis:
 - [ ] DKIM record published with the key from the Vectis dashboard
 - [ ] DMARC record published (start with `p=none`, progress to `p=reject`)
 - [ ] PTR record set at your VPS provider, matching your mail hostname
+- [ ] SPF record published for the mail hostname itself, so password resets and alerts arrive
 - [ ] MX record pointing to your mail hostname
 - [ ] A record for your mail hostname pointing to your server IP
 - [ ] TLS certificate valid and not expiring soon
