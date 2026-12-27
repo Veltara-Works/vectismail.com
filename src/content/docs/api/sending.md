@@ -234,9 +234,9 @@ Vectis limits how much can be sent, to protect your server's reputation. Every r
 | Limit | Applies to | What happens |
 |-------|-----------|--------------|
 | 100 recipients per message | Every message | The message is refused (`TOO_MANY_RECIPIENTS`). |
-| 500 recipients per hour | A sender with a mailbox | The mailbox is suspended from sending: this message is refused with `RATE_LIMIT_EXCEEDED`, later ones with `MAILBOX_SUSPENDED`. An admin can lift the suspension on the Mailboxes page of the dashboard. |
-| 1,000 recipients per hour and domain | A sender without a mailbox, such as `noreply@` | Messages are refused with `RATE_LIMIT_EXCEEDED` until the next full hour. |
-| [IP warmup](/guides/ip-warmup/) limit of the day | Recipients outside your server, while warmup is active | Messages are refused with `WARMUP_LIMIT`. The `Retry-After` header gives the seconds until the limit resets. |
+| 500 recipients per hour | A sender with a mailbox | The mailbox is suspended from sending: this message is refused with `RATE_LIMIT_EXCEEDED`, later ones with `MAILBOX_SUSPENDED`. An admin can lift the suspension with **Resume Sending** on the Mailboxes page of the dashboard, or with `POST /api/v1/abuse/mailboxes/{id}/unsuspend`. |
+| 1,000 recipients per domain per hour, counting all senders of the domain | A sender without a mailbox, such as `noreply@` | Messages are refused with `RATE_LIMIT_EXCEEDED` until the next full hour. |
+| The day's [IP warmup](/guides/ip-warmup/) limit | Recipients outside your server, while warmup is active | Messages are refused with `WARMUP_LIMIT`. The `Retry-After` header gives the seconds until the limit resets. |
 
 A sudden increase in sending is recorded for the admins, but doesn't block anything.
 

@@ -14,7 +14,7 @@ faq:
   - q: "I published my DKIM record but it is not working — why?"
     a: "Allow 5–10 minutes for DNS propagation (some providers take up to 48 hours), and confirm the selector in your DNS matches the one Vectis signs with (shown under Domains → DKIM). The other common cause is a truncated public key: long keys may need to be split into multiple quoted strings within the same TXT record."
   - q: "Can I have more than one SPF record?"
-    a: "No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single v=spf1 record, and watch the 10-DNS-lookup limit — the record Vectis suggests, `v=spf1 mx a -all`, uses two of the ten."
+    a: "No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single v=spf1 record, and watch the 10-DNS-lookup limit — the record that the Vectis API suggests, `v=spf1 mx a -all`, uses two of the ten; an `ip4:` entry adds none."
   - q: "What is DMARC alignment, and what is the difference between relaxed and strict?"
     a: "Alignment means the domain used by SPF or DKIM matches the domain in the visible From header. Relaxed alignment (the default) accepts the organisational domain, so mail.example.com aligns with example.com. Strict alignment requires an exact match. DMARC passes when at least one of SPF or DKIM both passes and aligns. Vectis signs DKIM with the exact domain, so both modes pass for a standard setup."
   - q: "How long before I move DMARC to p=reject?"
@@ -106,7 +106,7 @@ Switch to `-all` once you have confirmed everything works.
 ### Common SPF mistakes
 
 - **Multiple SPF records.** A domain must have exactly one SPF TXT record. If you have two, SPF will return a permanent error (permerror) and most receivers will treat that as a fail.
-- **Too many DNS lookups.** SPF has a 10-lookup limit. Each `include:`, `a`, `mx`, and `redirect` counts as one lookup. If you exceed 10, SPF returns permerror. The record Vectis suggests, `v=spf1 mx a -all`, uses two of them. An `ip4:` entry doesn't count.
+- **Too many DNS lookups.** SPF has a 10-lookup limit. Each `include:`, `a`, `mx`, and `redirect` counts as one lookup. If you exceed 10, SPF returns permerror. The record that the Vectis API suggests, `v=spf1 mx a -all`, uses two of them. An `ip4:` entry, as in the record above, adds none.
 - **Forgetting the trailing `-all` or `~all`.** Without a mechanism that matches, SPF returns neutral, which many receivers treat as suspicious.
 
 ### Verify SPF
@@ -131,7 +131,7 @@ DKIM adds a cryptographic signature to every outgoing message. The receiving ser
 When you add a domain to Vectis, the system automatically:
 
 1. Generates a DKIM key pair (RSA-2048)
-2. Stores the private key at `/var/vectis/dkim/<domain>/<selector>.key` (mode 0600)
+2. Stores the private key at `/var/vectis/dkim/<domain>/<selector>.key`
 3. Configures Rspamd to sign all outgoing mail for that domain
 4. Displays the public-key DNS record in the dashboard and CLI output
 
@@ -165,7 +165,7 @@ You can replace the DKIM key without failed signatures. The old and the new DNS 
 4. Run `vectis config apply` on the server. New mail is now signed with the new key.
 5. Remove the old record after a week, when mail signed with the old key has been delivered.
 
-Don't add or delete a domain between steps 1 and 3: this also makes the server switch to the new key. See the [API reference](/api/domains/#rotate-dkim-key) for the details of the response.
+Between steps 1 and 3, don't add or delete a domain, apply the configuration in the dashboard, or update Vectis: each of these also makes the server switch to the new key. Rotate a domain at most once per calendar month. See the [API reference](/api/domains/#rotate-dkim-key) for the details.
 
 ### Verify DKIM
 
@@ -400,7 +400,7 @@ Allow 5–10 minutes for DNS propagation (some providers take up to 48 hours), a
 
 ### Can I have more than one SPF record?
 
-No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single `v=spf1` record, and watch the 10-DNS-lookup limit — the record Vectis suggests, `v=spf1 mx a -all`, uses two of the ten.
+No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single `v=spf1` record, and watch the 10-DNS-lookup limit — the record that the Vectis API suggests, `v=spf1 mx a -all`, uses two of the ten; an `ip4:` entry adds none.
 
 ### What is DMARC alignment, and what is the difference between relaxed and strict?
 

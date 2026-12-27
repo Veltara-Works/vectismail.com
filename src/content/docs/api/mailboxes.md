@@ -126,7 +126,7 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 **Validation rules:**
 
 - The domain must exist and be active.
-- `local_part` must be unique within the domain and at most 64 characters long. It can't contain spaces or `/`.
+- `local_part` must be unique within the domain and at most 64 characters long. It can contain the letters `a`&ndash;`z` and `A`&ndash;`Z`, digits, and the characters ``. ! # $ % & ' * + = ? ^ _ ` { | } ~ -``. Everything else is refused, including spaces, `/`, `@`, and accented letters.
 - If the domain has `max_mailboxes` set, creation fails once that limit is reached. Starter includes up to 25 mailboxes per domain.
 
 **Errors:**
@@ -139,8 +139,8 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 | `DOMAIN_NOT_FOUND` | 400 | Domain ID does not exist. |
 | `DOMAIN_INACTIVE` | 400 | Domain is deactivated. |
 | `FORBIDDEN` | 403 | You don't have access to this domain. |
-| `MAILBOX_LIMIT_REACHED` | 403 | The domain's `max_mailboxes` is reached. |
-| `LIMIT_EXCEEDED` | 403 | The Starter limit is reached. |
+| `MAILBOX_LIMIT_REACHED` | 403 | The domain's `max_mailboxes` is reached (Pro and Enterprise). |
+| `LIMIT_EXCEEDED` | 403 | The mailbox limit is reached on Starter: 25, or the domain's `max_mailboxes` if that is lower. |
 | `MAILBOX_EXISTS` | 409 | Mailbox already exists for this local_part and domain. |
 
 ## Get mailbox

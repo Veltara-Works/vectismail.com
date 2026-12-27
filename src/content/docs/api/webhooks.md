@@ -117,7 +117,7 @@ curl -X DELETE https://mail.example.com/api/v1/webhooks/0192abc0-... \
 |-------|-------------|
 | `mail.sent` | Your server accepted a message for delivery (outbound). |
 | `mail.delivered` | The receiving server accepted the message, for one recipient. |
-| `mail.bounced` | The message was permanently refused, for one recipient. Temporary failures are retried and don't send an event. |
+| `mail.bounced` | The message was permanently refused, for one recipient. Temporary failures don't send an event: the server keeps trying for 5 days. |
 | `mail.complained` | A recipient's mail provider sent a complaint report (feedback loop) about one of your messages. |
 | `mail.received` | An inbound message arrived for one of your addresses (metadata only). |
 | `mail.received.full` | The same, with the full parsed body and attachments. |
@@ -127,7 +127,11 @@ The first four events are for messages sent with the [Sending API](/api/sending/
 
 An inbound message to several of your addresses sends one event for each of them. A message that the spam filter marks as spam goes to the Junk folder and sends no event. To get `mail.received` and `mail.received.full` for those messages too, set `inbound_notify_skip_spam: false` under `postfix` in `config.yaml` and run `vectis config apply`.
 
-You can also subscribe to `mail.failed` and `mail.spam`, but the server doesn't send these events at the moment.
+**Not sent at the moment:**
+
+- `mail.failed` and `mail.spam`. You can subscribe to them, but the server doesn't send them.
+- An event when the server gives up on a message after 5 days. In the [Messages API](/api/messages/), it stays `queued`.
+- `mail.delivered` for some messages to addresses on your own server. You still get `mail.received` for them.
 
 ## Webhook payload format
 
@@ -281,7 +285,7 @@ This event includes the full parsed email body, headers, attachments, and SMTP e
 - `reply_to` is only present when the message has a `Reply-To` header.
 - `headers` contains a selection: `Date`, `Reply-To`, `In-Reply-To`, `References`, `X-Mailer`, `User-Agent`, `List-Unsubscribe`, `X-Spamd-Result`, `DKIM-Signature`, `Authentication-Results`, `Content-Type`, and `MIME-Version`, as far as the message has them. For any other header, read the original message.
 - `raw_mime_b64` is the complete original message, base64-encoded.
-- `spam_score` and `spam_action` always have the values shown here at the moment. The real spam score is in the `X-Spamd-Result` header.
+- `spam_score` and `spam_action` aren't filled in with the spam filter's result at the moment. The real spam score is in the `X-Spamd-Result` header.
 
 The `envelope` field contains the SMTP-level sender and recipient addresses, which may differ from the `from` and `to` header addresses (e.g. when mail is forwarded or sent via a mailing list).
 
@@ -304,11 +308,11 @@ function verifyWebhook(secret, body, signature) {
   const expected = crypto
     .createHmac('sha256', secret)
     .update(body, 'utf8')
-    .digest('hex');
-  return crypto.timingSafeEqual(
-    Buffer.from(expected),
-    Buffer.from(signature)
-  );
+    .digest();
+  const received = Buffer.from(signature || '', 'hex');
+  // timingSafeEqual throws an error if the lengths differ
+  return received.length === expected.length &&
+    crypto.timingSafeEqual(received, expected);
 }
 
 // In your handler:

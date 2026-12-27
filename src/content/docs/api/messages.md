@@ -32,11 +32,11 @@ Returns a paginated, filterable list of message metadata.
 | Status | Description |
 |--------|-------------|
 | `sent` | Outbound message accepted by your server, not yet delivered. |
-| `queued` | Outbound message delayed by the receiving server. Delivery is retried automatically. |
+| `queued` | Outbound message that couldn't be delivered yet. The server keeps trying for 5 days. If it gives up after that, the status stays `queued` at the moment. |
 | `delivered` | Outbound message accepted by the receiving server, or inbound message delivered to the mailbox. |
 | `bounced` | Outbound message permanently refused by the receiving server. |
 
-A message to several recipients has one status: the latest result for any of them. Use [webhooks](/api/webhooks/) for the result per recipient.
+A message to several recipients has one status: the latest result for any of them. Use [webhooks](/api/webhooks/) for the result per recipient. A message to an address on your own server can stay `sent` at the moment, although it was delivered.
 
 **Example -- list recent outbound messages:**
 
@@ -167,7 +167,7 @@ curl "https://mail.example.com/api/v1/messages?domain_id=0192abc0-...&direction=
 | `subject` | string | Email subject line. Inbound: as received, which can include encoded text such as `=?UTF-8?B?...?=`. |
 | `status` | string | Current message status. |
 | `size_bytes` | integer | Message size in bytes. Always `0` for outbound messages. |
-| `spam_action` | string | Inbound only, always `no action`: messages marked as spam aren't recorded. |
+| `spam_action` | string | Inbound only. The result of the spam filter isn't filled in at the moment, so the value is `no action`. |
 | `queue_id` | string | Postfix queue ID (inbound only). |
 | `created_at` | string | ISO 8601 timestamp when the message was recorded. |
 

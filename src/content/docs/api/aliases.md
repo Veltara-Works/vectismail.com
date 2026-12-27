@@ -75,7 +75,7 @@ Creates a new alias.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `domain_id` | string (UUID) | Yes | ID of the domain this alias belongs to. |
-| `source_local_part` | string | Yes | Local part to match. Use empty string `""` for catch-all. |
+| `source_local_part` | string | Yes | Local part to match. Use empty string `""` for catch-all. Always send this field: the server doesn't refuse a request without it, but creates a catch-all. |
 | `destination` | string | Yes | Destination email address(es). Comma-separated for multiple, up to 100. |
 
 A new alias is always active. To deactivate it, [update it](#update-alias).
@@ -144,14 +144,14 @@ Set `source_local_part` to an empty string `""` to create a catch-all alias. Rea
 
 - The domain must exist.
 - `source_local_part` must be unique within the domain (only one alias per source address).
-- Aliases cannot chain -- a destination can't itself be an alias on this server.
+- Aliases cannot chain -- a destination can't itself be an alias on this server. This is checked when you create an alias, not when you update it.
 - `destination` can be a local mailbox address or an external address (or a mix).
 
 **Errors:**
 
 | Code | Status | Description |
 |------|--------|-------------|
-| `MISSING_FIELDS` | 400 | Required fields missing. |
+| `MISSING_FIELDS` | 400 | `domain_id` or `destination` is missing. |
 | `DOMAIN_NOT_FOUND` | 400 | Domain ID does not exist. |
 | `ALIAS_CHAINING` | 400 | A destination is itself an alias. |
 | `TOO_MANY_DESTINATIONS` | 400 | More than 100 destinations. |

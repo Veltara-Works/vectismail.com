@@ -23,6 +23,8 @@ Returns mail volume statistics for a given time period.
 | `granularity` | string | `hourly` | Data point resolution: `hourly` or `daily`. Only used when `domain_id` is set. |
 | `domain_id` | string (UUID) | _(none)_ | Filter to a single domain. Omit for all-domain aggregate. |
 
+Messages are counted per clock hour (UTC), and a period includes the hours that start within it. So `1h` returns the current hour up to now, not the last 60 minutes.
+
 ### All-domain aggregate
 
 When no `domain_id` is specified, the response includes totals across all accessible domains and a per-domain breakdown.

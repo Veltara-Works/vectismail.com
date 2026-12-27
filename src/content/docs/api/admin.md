@@ -164,7 +164,7 @@ curl -X POST https://mail.example.com/api/v1/auth/totp/setup \
 ```json
 {
   "data": {
-    "provisioning_uri": "otpauth://totp/Vectis:admin@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Vectis&algorithm=SHA1&digits=6&period=30"
+    "provisioning_uri": "otpauth://totp/mail.example.com:admin@example.com?algorithm=SHA1&digits=6&issuer=mail.example.com&period=30&secret=JBSWY3DPEHPK3PXP"
   }
 }
 ```
@@ -257,7 +257,7 @@ Removes the OIDC link from the current admin account. Requires authentication.
 GET /api/v1/admins
 ```
 
-Returns the admin accounts, sorted by email address. A `super_admin` sees all of them, an `admin` all except the super admins, and a `domain_admin` only its own account.
+Returns the admin accounts, sorted by email address. A `super_admin` sees all of them, an `admin` sees all except the super admins, and a `domain_admin` sees only their own account.
 
 ```bash
 curl https://mail.example.com/api/v1/admins \
@@ -367,7 +367,7 @@ curl -X PATCH https://mail.example.com/api/v1/admins/0192abc0-... \
 DELETE /api/v1/admins/{id}
 ```
 
-Deletes an admin account. Requires `super_admin` role and the header `X-Confirm-Delete: true`. The admin's sessions and API keys stop working. Audit log entries are kept, without the admin ID.
+Deletes an admin account. Requires `super_admin` role and the header `X-Confirm-Delete: true`. The admin's sessions and API keys stop working, and the [webhooks](/api/webhooks/) this admin created are deleted. If you still need those, create them again from another account first. Audit log entries are kept, without the admin ID.
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/admins/0192abc0-... \
@@ -546,7 +546,7 @@ curl -X DELETE https://mail.example.com/api/v1/api-keys/0192abc0-... \
 GET /api/v1/audit
 ```
 
-Returns audit log entries, newest first. Requires `super_admin` role.
+Returns audit log entries, newest first. Requires `super_admin` role. Entries are kept for 90 days, unless you set another number of days with `retention_days` under `audit` in `config.yaml`.
 
 **Query parameters:**
 
@@ -599,14 +599,37 @@ Downloads audit log entries as a file, oldest first. Requires `super_admin` role
 |-----------|------|---------|-------------|
 | `format` | string | `json` | `json` or `csv`. |
 | `from` | string | 90 days ago | Start of the period, for example `2026-04-01T00:00:00Z`. |
-| `to` | string | now | End of the period. |
+| `to` | string | now | End of the period, in the same format. |
 
-The filters `action`, `resource_type`, and `admin_id` work here too.
+The filters `action`, `resource_type`, and `admin_id` work here too. Check the format of `from` and `to`: if a value can't be read, the default is used without an error.
 
 ```bash
 curl "https://mail.example.com/api/v1/audit/export?format=csv&from=2026-04-01T00:00:00Z" \
   -H "Authorization: Bearer vectis_abc123..." \
   -o audit.csv
+```
+
+The JSON file doesn't have the usual `data` and `meta` fields. In both formats, `details` is JSON as a text:
+
+```json
+{
+  "exported_at": "2026-04-04T12:00:00Z",
+  "from": "2026-04-01T00:00:00Z",
+  "to": "2026-04-04T12:00:00Z",
+  "count": 1,
+  "entries": [
+    {
+      "id": "0192abc0-def1-7000-8000-000000000080",
+      "admin_id": "0192abc0-def1-7000-8000-000000000050",
+      "action": "mailbox.create",
+      "resource_type": "mailbox",
+      "resource_id": "0192abc0-def1-7000-8000-000000000010",
+      "details": "{\"domain\": \"example.com\", \"local_part\": \"alice\"}",
+      "ip_address": "203.0.113.10",
+      "created_at": "2026-04-04T12:00:00Z"
+    }
+  ]
+}
 ```
 
 ## Related

@@ -76,12 +76,14 @@ Creates a new domain. Automatically generates a DKIM key pair and configures Rsp
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Fully qualified domain name (e.g. `example.com`). |
-| `max_mailboxes` | integer | No | Maximum mailboxes for this domain. Omit for no limit. On Starter, 25 per domain is always the most. |
+| `max_mailboxes` | integer | No | Maximum mailboxes for this domain. Omit for no limit. On Starter, the limit is never higher than 25 per domain. |
 | `spam_threshold` | number | No | **Pro.** Per-domain spam score: mail at or above it is marked as spam and filed to Junk. 0.1&ndash;999.9, one decimal place. Omit to use the system default (`rspamd.spam_threshold` in `config.yaml`). |
 | `reject_threshold` | number | No | **Pro.** Per-domain reject score: mail at or above it is rejected at SMTP. 0.1&ndash;999.9. Omit to use the system default. |
 | `greylist_enabled` | boolean | No | **Pro.** Turn greylisting on or off for this domain. Omit to follow the system setting. |
 
-The three per-domain spam overrides need a Pro licence (the `advanced_spam` feature). When a domain has no override, the field is omitted from responses and the system-wide value applies.
+Up to v0.1.69, a domain created on Starter is saved with `max_mailboxes: 25`, and keeps that limit after an upgrade until you raise it with [`PATCH`](#update-domain).
+
+The three per-domain spam overrides need a Pro license (the `advanced_spam` feature). When a domain has no override, the field is omitted from responses and the system-wide value applies.
 
 **Example:**
 
@@ -143,7 +145,7 @@ curl -X POST https://mail.example.com/api/v1/domains \
 | `DOMAIN_EXISTS` | 409 | Domain already registered. |
 | `LIMIT_EXCEEDED` | 403 | Starter includes 3 domains. |
 | `INVALID_THRESHOLD` | 400 | A threshold is outside 0.1&ndash;999.9. |
-| `FEATURE_NOT_AVAILABLE` | 403 | A per-domain spam override was set without a Pro licence. |
+| `FEATURE_NOT_AVAILABLE` | 403 | A per-domain spam override was set without a Pro license. |
 
 ## Get domain
 
@@ -179,7 +181,7 @@ Updates domain settings. Only the fields you include in the request body are cha
 | `dkim_enabled` | boolean | Sign this domain's mail with DKIM. Run `vectis config apply` on the server afterwards. |
 | `dkim_selector` | string | Selector of the current key. The DNS record has to be published under the new name first. Run `vectis config apply` on the server afterwards. To replace the key, [rotate it](#rotate-dkim-key) instead. |
 
-For the Pro fields, a field you leave out is unchanged, and an explicit `null` clears it so the domain follows the system-wide setting again. Setting a value needs a Pro licence; clearing one works on any plan.
+For the Pro fields, a field you leave out is unchanged, and an explicit `null` clears it so the domain follows the system-wide setting again. Setting a value needs a Pro license; clearing one works on any plan.
 
 ```bash
 # Pro: file mail to this domain as spam from a score of 5.0, and keep the system reject score
@@ -188,6 +190,16 @@ curl -X PATCH https://mail.example.com/api/v1/domains/0192abc0-... \
   -H "Content-Type: application/json" \
   -d '{"spam_threshold": 5.0, "reject_threshold": null}'
 ```
+
+**Errors:**
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `INVALID_THRESHOLD` | 400 | A threshold is outside 0.1&ndash;999.9. |
+| `INVALID_DKIM_SELECTOR` | 400 | The selector is longer than 63 characters, or contains something other than letters, digits, hyphens, and dots. |
+| `INVALID_STRIP_HEADERS` | 400 | More than 20 headers, or a header that can't be removed. |
+| `FEATURE_NOT_AVAILABLE` | 403 | A Pro field was set without a Pro license. |
+| `NOT_FOUND` | 404 | Domain does not exist. |
 
 ## Delete domain
 
@@ -242,7 +254,7 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../verify \
 }
 ```
 
-When the record is found, `verification_status` is `verified` and `found` is `true`.
+When the record is found, `verification_status` is `verified` and `found` is `true`. An unknown domain ID gets `DOMAIN_NOT_FOUND` (404).
 
 ## Get DKIM record
 
@@ -280,7 +292,7 @@ POST /api/v1/domains/{id}/dkim/generate
 
 Creates the DKIM key for a domain that doesn't have one, for example after `vectis domain add --no-dkim`. The selector is the current year and month. Publish the DNS record from the response, which has the same fields as [Get DKIM record](#get-dkim-record), then run `vectis config apply` on the server to start signing.
 
-To replace an existing key, [rotate it](#rotate-dkim-key) instead, so that the old and the new DNS record can exist side by side.
+Don't use this endpoint for a domain that already has a key. In the month the key was created, it overwrites that key, and signatures fail until the DNS record is updated. [Rotate the key](#rotate-dkim-key) instead, so that the old and the new DNS record can exist side by side.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate \
@@ -293,14 +305,14 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate 
 POST /api/v1/domains/{id}/dkim/rotate
 ```
 
-Creates a new DKIM key under a new selector: the current year and month followed by `r`. The server keeps signing with the old key until its mail configuration is written again. `vectis config apply` does that, and so does adding or deleting a domain. To rotate without failed signatures:
+Creates a new DKIM key under a new selector: the current year and month followed by `r`. The server keeps signing with the old key until it writes its mail configuration again. That happens when you run `vectis config apply`, when you apply the configuration in the dashboard, when a domain is added or deleted through the API or the dashboard, and when Vectis is updated. To rotate without failed signatures:
 
 1. Call this endpoint and publish the DNS record from the response right away. Keep the old record.
-2. Wait until the new record is visible, for example with `dig TXT 202604r._domainkey.example.com +short`.
+2. Wait until the new record is visible, for example with `dig TXT 202604r._domainkey.example.com +short`. Until then, avoid everything listed above.
 3. Run `vectis config apply` on the server. New mail is now signed with the new key.
 4. Remove the old record after a week, when mail signed with the old key has been delivered.
 
-Don't rotate the same domain twice in one month: the second key would get the same selector as the first.
+Don't rotate the same domain twice in one calendar month (UTC). The second key gets the same selector and overwrites the first one, so signatures fail until you replace the DNS record.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/rotate \
