@@ -1,11 +1,11 @@
 ---
 title: "Analytics API"
-description: "Query mail volume statistics, bounce rates, spam rates, and per-domain breakdowns. Track email opens and clicks via engagement tracking."
+description: "Query mail volume statistics, bounce rates, and per-domain breakdowns. Track email opens and clicks via engagement tracking."
 ---
 
-The Analytics API provides aggregate mail statistics across your domains. Query totals for sent, received, bounced, and spam messages over configurable time periods with per-domain breakdowns.
+The Analytics API provides aggregate mail statistics across your domains. Query totals for sent, received, and bounced messages over configurable time periods with per-domain breakdowns.
 
-All endpoints require authentication. `domain_admin` users can only query analytics for their assigned domains.
+Analytics needs a Pro license. All endpoints require authentication, except the open and click links themselves. `domain_admin` users can only query analytics for their assigned domains.
 
 ## Get analytics
 
@@ -23,13 +23,15 @@ Returns mail volume statistics for a given time period.
 | `granularity` | string | `hourly` | Data point resolution: `hourly` or `daily`. Only used when `domain_id` is set. |
 | `domain_id` | string (UUID) | _(none)_ | Filter to a single domain. Omit for all-domain aggregate. |
 
+Messages are counted per clock hour (UTC), and a period includes the hours that start within it. So `1h` returns the current hour up to now, not the last 60 minutes.
+
 ### All-domain aggregate
 
 When no `domain_id` is specified, the response includes totals across all accessible domains and a per-domain breakdown.
 
 ```bash
 curl "https://mail.example.com/api/v1/analytics?period=7d" \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -42,11 +44,11 @@ curl "https://mail.example.com/api/v1/analytics?period=7d" \
       "sent": 1542,
       "received": 3891,
       "bounced": 23,
-      "spam": 187,
-      "failed": 5,
+      "spam": 0,
+      "failed": 0,
       "size_bytes": 2147483648,
-      "bounce_rate": 1.49,
-      "spam_rate": 4.81
+      "bounce_rate": 1.4915693904020753,
+      "spam_rate": 0
     },
     "domains": [
       {
@@ -55,9 +57,9 @@ curl "https://mail.example.com/api/v1/analytics?period=7d" \
         "sent": 1200,
         "received": 3100,
         "bounced": 18,
-        "spam": 142,
-        "failed": 3,
-        "size_bytes": 1610612736
+        "spam": 0,
+        "failed": 0,
+        "size_bytes_total": 1610612736
       },
       {
         "domain_id": "0192abc0-def1-7000-8000-000000000002",
@@ -65,9 +67,9 @@ curl "https://mail.example.com/api/v1/analytics?period=7d" \
         "sent": 342,
         "received": 791,
         "bounced": 5,
-        "spam": 45,
-        "failed": 2,
-        "size_bytes": 536870912
+        "spam": 0,
+        "failed": 0,
+        "size_bytes_total": 536870912
       }
     ]
   },
@@ -79,22 +81,24 @@ curl "https://mail.example.com/api/v1/analytics?period=7d" \
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `sent` | integer | Total outbound messages sent. |
-| `received` | integer | Total inbound messages received. |
-| `bounced` | integer | Total bounced messages. |
-| `spam` | integer | Total messages flagged as spam. |
-| `failed` | integer | Total failed sends. |
+| `sent` | integer | Messages sent with the [Sending API](/api/sending/). |
+| `received` | integer | Inbound messages received, without those marked as spam. |
+| `bounced` | integer | Bounces of messages sent with the Sending API, one per recipient. |
+| `spam` | integer | Always `0` at the moment. |
+| `failed` | integer | Always `0` at the moment. |
 | `size_bytes` | integer | Total inbound message size in bytes. |
-| `bounce_rate` | number | Bounced / sent * 100 (percentage). |
-| `spam_rate` | number | Spam / received * 100 (percentage). |
+| `bounce_rate` | number | Bounced / sent * 100 (percentage, not rounded). |
+| `spam_rate` | number | Always `0` at the moment. |
+
+Mail sent from webmail or a mail app isn't counted. In the entries per domain, the size is called `size_bytes_total`.
 
 ### Single-domain time series
 
-When `domain_id` is specified, the response includes granular time-series data.
+When `domain_id` is specified, the response includes granular time-series data. Each entry covers one hour, whose start is in `hour`. Hours without mail have no entry.
 
 ```bash
 curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=24h&granularity=hourly" \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response (hourly granularity):**
@@ -107,22 +111,26 @@ curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=24
     "granularity": "hourly",
     "stats": [
       {
-        "timestamp": "2026-04-03T12:00:00Z",
+        "id": "0192abc0-def1-7000-8000-000000000070",
+        "domain_id": "0192abc0-def1-7000-8000-000000000001",
+        "hour": "2026-04-03T12:00:00Z",
         "sent": 45,
         "received": 120,
         "bounced": 1,
-        "spam": 8,
+        "spam": 0,
         "failed": 0,
-        "size_bytes": 15728640
+        "size_bytes_total": 15728640
       },
       {
-        "timestamp": "2026-04-03T13:00:00Z",
+        "id": "0192abc0-def1-7000-8000-000000000071",
+        "domain_id": "0192abc0-def1-7000-8000-000000000001",
+        "hour": "2026-04-03T13:00:00Z",
         "sent": 52,
         "received": 98,
         "bounced": 0,
-        "spam": 5,
+        "spam": 0,
         "failed": 0,
-        "size_bytes": 12582912
+        "size_bytes_total": 12582912
       }
     ]
   },
@@ -132,10 +140,10 @@ curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=24
 
 ```bash
 curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=30d&granularity=daily" \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
-**Response (daily granularity):**
+**Response (daily granularity):** `hour` is the start of the day, in UTC.
 
 ```json
 {
@@ -145,13 +153,15 @@ curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=30
     "granularity": "daily",
     "stats": [
       {
-        "date": "2026-03-06",
+        "id": "",
+        "domain_id": "0192abc0-def1-7000-8000-000000000001",
+        "hour": "2026-03-06T00:00:00Z",
         "sent": 180,
         "received": 450,
         "bounced": 3,
-        "spam": 22,
+        "spam": 0,
         "failed": 0,
-        "size_bytes": 94371840
+        "size_bytes_total": 94371840
       }
     ]
   },
@@ -161,7 +171,12 @@ curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=30
 
 ## Engagement tracking
 
-Vectis supports opt-in open and click tracking for outbound messages. When enabled, the API inserts a transparent 1x1 tracking pixel for opens and rewrites links for click tracking.
+Vectis supports opt-in open and click tracking for messages sent with the [Sending API](/api/sending/). Two things are needed:
+
+- Set `enabled: true` under `tracking` in `config.yaml` and run `vectis config apply`. It's off by default, because an open or click is recorded with the recipient's IP address and user agent, which is personal data.
+- Send the message with `track_opens` or `track_clicks` set to `true`. The API then inserts a transparent 1x1 tracking pixel for opens, or rewrites the links for clicks. Only the HTML body can be tracked.
+
+Recorded events are kept without a time limit by default. To delete them automatically after a number of days, set `tracking_event_days` under `retention` in `config.yaml`.
 
 ### Open tracking
 
@@ -177,7 +192,7 @@ The tracking URL is embedded in HTML emails as an `<img>` tag:
 <img src="https://mail.example.com/api/v1/track/open/{token}" width="1" height="1" />
 ```
 
-The `{token}` is an HMAC-signed token encoding the message ID. It cannot be forged or tampered with.
+The `{token}` is an HMAC-signed token encoding the message ID. It cannot be forged or tampered with. The endpoint returns the GIF even when the token isn't valid.
 
 ### Click tracking
 
@@ -185,7 +200,7 @@ The `{token}` is an HMAC-signed token encoding the message ID. It cannot be forg
 GET /api/v1/track/click/{token}?url={target}
 ```
 
-This is a public endpoint that records the click and redirects (HTTP 302) to the target URL.
+This is a public endpoint that records the click and redirects (HTTP 302) to the target URL. The token is only valid for exactly this URL, so the link can't be changed to lead somewhere else.
 
 Links in HTML emails are rewritten to pass through the tracking endpoint:
 
@@ -203,14 +218,72 @@ Links in HTML emails are rewritten to pass through the tracking endpoint:
 GET /api/v1/tracking/stats
 ```
 
-Returns aggregate open and click metrics. Requires `admin` or `super_admin` role.
+Returns the opens and clicks for one domain. Requires `admin` or `super_admin` role.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `domain_id` | string (UUID) | Yes | The domain to query. |
+| `period` | string | No | Time window: `1h`, `24h` (default), `7d`, `30d`. |
 
 ```bash
-curl https://mail.example.com/api/v1/tracking/stats \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+curl "https://mail.example.com/api/v1/tracking/stats?domain_id=0192abc0-...&period=7d" \
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
-For persistent per-domain statistics, use the main `GET /analytics` endpoint. The tracking stats endpoint provides counters that reset on server restart.
+**Response:**
+
+```json
+{
+  "data": {
+    "domain_id": "0192abc0-def1-7000-8000-000000000001",
+    "period": "7d",
+    "from": "2026-03-28T12:00:00Z",
+    "to": "2026-04-04T12:00:00Z",
+    "opens": 318,
+    "clicks": 74,
+    "messages_opened": 201,
+    "messages_clicked": 52
+  },
+  "meta": { "request_id": "...", "timestamp": "..." }
+}
+```
+
+`opens` and `clicks` count every event, `messages_opened` and `messages_clicked` count each message once. Some mail apps load images automatically or not at all, so opens are only an estimate.
+
+### Tracking for one message
+
+```
+GET /api/v1/tracking/messages/{message_id}
+GET /api/v1/tracking/messages/{message_id}/events
+```
+
+Both require the `admin` or `super_admin` role. The first returns the totals for a message, the second its latest events (up to 200), newest first. `{message_id}` is the message ID that the Sending API returned.
+
+```bash
+curl https://mail.example.com/api/v1/tracking/messages/5f2c8a1be04d4c7f9a36d1e07b52c493.1775304000123456789@mail.example.com \
+  -H "Authorization: Bearer vectis_abc123..."
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "message_id": "5f2c8a1be04d4c7f9a36d1e07b52c493.1775304000123456789@mail.example.com",
+    "opens": 3,
+    "unique_opens": 1,
+    "clicks": 1,
+    "unique_clicks": 1,
+    "first_open_at": "2026-04-04T12:10:00Z",
+    "last_open_at": "2026-04-05T07:30:00Z",
+    "first_click_at": "2026-04-04T12:11:00Z",
+    "last_click_at": "2026-04-04T12:11:00Z"
+  },
+  "meta": { "request_id": "...", "timestamp": "..." }
+}
+```
+
+`unique_opens` and `unique_clicks` count different IP addresses. Each entry in the list of events has `id`, `domain_id`, `message_id`, `event_type` (`open` or `click`), `target_url` (clicks only), `user_agent`, `ip_address`, and `created_at`.
 
 ## Errors
 
@@ -218,7 +291,11 @@ For persistent per-domain statistics, use the main `GET /analytics` endpoint. Th
 |------|--------|-------------|
 | `INVALID_PERIOD` | 400 | Period must be `1h`, `24h`, `7d`, or `30d`. |
 | `INVALID_GRANULARITY` | 400 | Granularity must be `hourly` or `daily`. |
-| `FORBIDDEN` | 403 | No access to the requested domain. |
+| `MISSING_DOMAIN_ID` | 400 | Tracking statistics need a `domain_id`. |
+| `FORBIDDEN` | 403 | No access to the requested domain or message. |
+| `FEATURE_NOT_AVAILABLE` | 403 | Analytics needs a Pro license. |
+| `LICENSE_EXPIRED` | 403 | The license has ended. |
+| `NOT_FOUND` | 404 | No message with this message ID. |
 
 ## Related
 

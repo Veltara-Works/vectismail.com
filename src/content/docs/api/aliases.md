@@ -17,17 +17,17 @@ Returns a paginated list of aliases.
 
 **Query parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `domain_id` | string (UUID) | Filter by domain. Required for `domain_admin` role. |
-| `cursor` | string | Pagination cursor. |
-| `limit` | integer | Items per page (default 50, max 200). |
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `domain_id` | string (UUID) | Yes | The domain whose aliases to list. |
+| `cursor` | string | No | Pagination cursor. |
+| `limit` | integer | No | Items per page (default 50, max 200). |
 
 **Example:**
 
 ```bash
 curl "https://mail.example.com/api/v1/aliases?domain_id=0192abc0-..." \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -36,15 +36,6 @@ curl "https://mail.example.com/api/v1/aliases?domain_id=0192abc0-..." \
 {
   "data": [
     {
-      "id": "0192abc0-def1-7000-8000-000000000020",
-      "domain_id": "0192abc0-def1-7000-8000-000000000001",
-      "source_local_part": "info",
-      "destination": "alice@example.com",
-      "active": true,
-      "created_at": "2026-03-22T11:00:00Z",
-      "updated_at": "2026-03-22T11:00:00Z"
-    },
-    {
       "id": "0192abc0-def1-7000-8000-000000000021",
       "domain_id": "0192abc0-def1-7000-8000-000000000001",
       "source_local_part": "",
@@ -52,12 +43,21 @@ curl "https://mail.example.com/api/v1/aliases?domain_id=0192abc0-..." \
       "active": true,
       "created_at": "2026-03-22T11:05:00Z",
       "updated_at": "2026-03-22T11:05:00Z"
+    },
+    {
+      "id": "0192abc0-def1-7000-8000-000000000020",
+      "domain_id": "0192abc0-def1-7000-8000-000000000001",
+      "source_local_part": "info",
+      "destination": "alice@example.com",
+      "active": true,
+      "created_at": "2026-03-22T11:00:00Z",
+      "updated_at": "2026-03-22T11:00:00Z"
     }
   ],
   "meta": {
     "request_id": "...",
     "timestamp": "...",
-    "pagination": { "next_cursor": "", "has_more": false }
+    "pagination": { "has_more": false }
   }
 }
 ```
@@ -75,15 +75,16 @@ Creates a new alias.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `domain_id` | string (UUID) | Yes | ID of the domain this alias belongs to. |
-| `source_local_part` | string | Yes | Local part to match. Use empty string `""` for catch-all. |
-| `destination` | string | Yes | Destination email address(es). Comma-separated for multiple. |
-| `active` | boolean | No | Defaults to `true`. |
+| `source_local_part` | string | Yes | Local part to match. Use empty string `""` for catch-all. Always send this field: the server doesn't refuse a request without it, but creates a catch-all. |
+| `destination` | string | Yes | Destination email address(es). Comma-separated for multiple, up to 100. |
+
+A new alias is always active. To deactivate it, [update it](#update-alias).
 
 **Example -- standard alias:**
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/aliases \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "domain_id": "0192abc0-def1-7000-8000-000000000001",
@@ -98,7 +99,7 @@ This creates `info@example.com` which forwards to `alice@example.com`.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/aliases \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "domain_id": "0192abc0-def1-7000-8000-000000000001",
@@ -111,7 +112,7 @@ curl -X POST https://mail.example.com/api/v1/aliases \
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/aliases \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "domain_id": "0192abc0-def1-7000-8000-000000000001",
@@ -120,7 +121,7 @@ curl -X POST https://mail.example.com/api/v1/aliases \
   }'
 ```
 
-A catch-all alias matches any address at the domain that does not have a corresponding mailbox or explicit alias. Set `source_local_part` to an empty string `""` to create one.
+Set `source_local_part` to an empty string `""` to create a catch-all alias. Read [Catch-all behaviour](#catch-all-behaviour) first if the domain has mailboxes.
 
 **Response (201 Created):**
 
@@ -141,18 +142,22 @@ A catch-all alias matches any address at the domain that does not have a corresp
 
 **Validation rules:**
 
-- The domain must exist and be active.
+- The domain must exist.
 - `source_local_part` must be unique within the domain (only one alias per source address).
-- Aliases cannot chain -- an alias destination cannot be another alias source within the same domain.
+- Aliases cannot chain -- a destination can't itself be an alias on this server. This is checked when you create an alias, not when you update it.
 - `destination` can be a local mailbox address or an external address (or a mix).
 
 **Errors:**
 
 | Code | Status | Description |
 |------|--------|-------------|
-| `MISSING_FIELDS` | 400 | Required fields missing. |
-| `DOMAIN_NOT_FOUND` | 404 | Domain ID does not exist. |
-| `CONFLICT` | 409 | An alias with this source_local_part already exists on the domain. |
+| `MISSING_FIELDS` | 400 | `domain_id` or `destination` is missing. |
+| `DOMAIN_NOT_FOUND` | 400 | Domain ID does not exist. |
+| `ALIAS_CHAINING` | 400 | A destination is itself an alias. |
+| `TOO_MANY_DESTINATIONS` | 400 | More than 100 destinations. |
+| `DESTINATION_TOO_LONG` | 400 | `destination` is longer than 4,000 characters. |
+| `FORBIDDEN` | 403 | You don't have access to this domain. |
+| `ALIAS_EXISTS` | 409 | An alias with this source_local_part already exists on the domain. |
 
 ## Get alias
 
@@ -164,7 +169,7 @@ Returns details for a single alias.
 
 ```bash
 curl https://mail.example.com/api/v1/aliases/0192abc0-def1-7000-8000-000000000020 \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## Update alias
@@ -186,7 +191,7 @@ Updates an alias. Only include the fields you want to change.
 
 ```bash
 curl -X PATCH https://mail.example.com/api/v1/aliases/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"destination": "alice@example.com,carol@example.com", "active": true}'
 ```
@@ -201,7 +206,7 @@ Deletes an alias. The change takes effect immediately.
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/aliases/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -215,12 +220,9 @@ curl -X DELETE https://mail.example.com/api/v1/aliases/0192abc0-... \
 
 ## Catch-all behaviour
 
-When `source_local_part` is an empty string, the alias acts as a catch-all for the domain. Postfix evaluates aliases in this order:
+When `source_local_part` is an empty string, the alias acts as a catch-all for the domain: it receives mail for addresses that don't exist. Without a catch-all, that mail is rejected (no such user).
 
-1. Check for an exact mailbox match (`local_part@domain`).
-2. Check for an exact alias match (`source_local_part@domain`).
-3. Check for a catch-all alias (empty `source_local_part` for the domain).
-4. If none match, reject the message (no such user).
+**Known problem:** at the moment, a catch-all also receives the mail for the domain's existing mailboxes, and for aliases that deliver to them. Until this is fixed, only use a catch-all on a domain without other mailboxes.
 
 Only one catch-all alias can exist per domain (enforced by the unique constraint on `domain_id` + `source_local_part`).
 
@@ -232,7 +234,7 @@ The `destination` field accepts several formats:
 |--------|---------|-------------|
 | Local address | `alice@example.com` | Deliver to a local mailbox. |
 | External address | `forward@gmail.com` | Forward to an external address. |
-| Multiple addresses | `alice@example.com,bob@other.com` | Comma-separated list, up to 10 recipients. |
+| Multiple addresses | `alice@example.com,bob@other.com` | Comma-separated list, up to 100 addresses. |
 
 ## Related
 

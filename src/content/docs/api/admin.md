@@ -25,7 +25,8 @@ Authenticates an admin and creates a session. No authentication required.
 ```bash
 curl -X POST https://mail.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email": "admin@example.com", "password": "your-password"}'
+  -d '{"email": "admin@example.com", "password": "your-password"}' \
+  -c cookies.txt
 ```
 
 **Response (no TOTP):**
@@ -46,7 +47,7 @@ curl -X POST https://mail.example.com/api/v1/auth/login \
 }
 ```
 
-A `vectis_session` cookie is set automatically (`HttpOnly`, `Secure`, `SameSite=Strict`).
+A `vectis_session` cookie is set automatically (`HttpOnly`, `Secure`, `SameSite=Strict`). The profile also has the fields `tier` and `features`, but only [Get current admin](#get-current-admin) fills them in.
 
 **Response (TOTP required):**
 
@@ -71,10 +72,20 @@ If the admin has TOTP enabled, the first call returns a temporary session:
 ```bash
 curl -X POST https://mail.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"totp_session": "a1b2c3d4e5f6...", "totp_code": "482910"}'
+  -d '{"totp_session": "a1b2c3d4e5f6...", "totp_code": "482910"}' \
+  -c cookies.txt
 ```
 
-The TOTP session expires after 5 minutes. If the code is not provided in time, the admin must restart login from step 1.
+The TOTP session expires after 5 minutes and works only once. After a wrong code, or when the session has expired, start again from step 1.
+
+**Errors:**
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `INVALID_CREDENTIALS` | 401 | Wrong email or password. |
+| `TOTP_INVALID` | 401 | Wrong TOTP code. |
+| `TOTP_SESSION_INVALID` | 401 | The TOTP session has expired or was already used. |
+| `RATE_LIMITED` | 429 | Too many attempts. See [Rate limiting](/api/#rate-limiting). |
 
 ### Get current admin
 
@@ -86,7 +97,7 @@ Returns the authenticated admin's profile.
 
 ```bash
 curl https://mail.example.com/api/v1/auth/me \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -98,11 +109,14 @@ curl https://mail.example.com/api/v1/auth/me \
     "email": "admin@example.com",
     "role": "super_admin",
     "totp_enabled": true,
-    "oidc_provider": null,
-    "last_login_at": "2026-04-04T12:00:00Z"
+    "last_login_at": "2026-04-04T12:00:00Z",
+    "tier": "pro",
+    "features": ["basic_mail", "analytics", "oidc_sso", "custom_branding", "advanced_spam", "priority_support"]
   }
 }
 ```
+
+`tier` is `free` (Starter), `pro`, or `enterprise`. `oidc_provider` or `saml_provider` is present when the account is linked to single sign-on.
 
 ### Logout
 
@@ -110,11 +124,11 @@ curl https://mail.example.com/api/v1/auth/me \
 POST /api/v1/auth/logout
 ```
 
-Invalidates the current session and clears the session cookie.
+Ends the session of the cookie you send and clears the cookie. An API key has no session: [revoke the key](#revoke-api-key) instead.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/auth/logout \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -b cookies.txt
 ```
 
 ### Logout all sessions
@@ -127,7 +141,7 @@ Invalidates all sessions for the current admin across all devices.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/auth/logout-all \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## TOTP multi-factor authentication
@@ -142,7 +156,7 @@ Generates a TOTP secret and returns a provisioning URI for scanning with an auth
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/auth/totp/setup \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -150,12 +164,12 @@ curl -X POST https://mail.example.com/api/v1/auth/totp/setup \
 ```json
 {
   "data": {
-    "provisioning_uri": "otpauth://totp/Vectis:admin@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Vectis&algorithm=SHA1&digits=6&period=30"
+    "provisioning_uri": "otpauth://totp/mail.example.com:admin@example.com?algorithm=SHA1&digits=6&issuer=mail.example.com&period=30&secret=JBSWY3DPEHPK3PXP"
   }
 }
 ```
 
-Encode the `provisioning_uri` as a QR code for scanning, or manually enter the secret into an authenticator app.
+Encode the `provisioning_uri` as a QR code for scanning, or manually enter the secret into an authenticator app. If TOTP is already enabled, the answer is `TOTP_ALREADY_ENABLED` (409).
 
 ### Verify TOTP
 
@@ -171,10 +185,12 @@ Completes TOTP enrollment by verifying the first code from the authenticator app
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/auth/totp/verify \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"code": "482910"}'
 ```
+
+Possible errors are `TOTP_INVALID` (401) for a wrong code, `TOTP_NOT_CONFIGURED` (400) without a setup first, and `TOTP_ALREADY_ENABLED` (409).
 
 ### Disable TOTP
 
@@ -190,14 +206,16 @@ Disables TOTP for the current admin. Requires the current TOTP code for verifica
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/auth/totp \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"code": "159263"}'
 ```
 
+Possible errors are `TOTP_INVALID` (401) for a wrong code and `TOTP_NOT_ENABLED` (400).
+
 ## OIDC single sign-on
 
-Vectis supports OpenID Connect (OIDC) SSO for admin authentication. Providers are configured in `secrets.yaml`.
+Vectis supports OpenID Connect (OIDC) SSO for admin authentication. It needs a Pro license. Providers are configured in `secrets.yaml`.
 
 ### List providers
 
@@ -205,7 +223,7 @@ Vectis supports OpenID Connect (OIDC) SSO for admin authentication. Providers ar
 GET /api/v1/auth/oidc/providers
 ```
 
-Returns the list of configured OIDC providers. No authentication required.
+Returns the configured OIDC providers as `{ "providers": [...] }`. The list is empty without a Pro license. No authentication required.
 
 ### Initiate SSO login
 
@@ -239,11 +257,11 @@ Removes the OIDC link from the current admin account. Requires authentication.
 GET /api/v1/admins
 ```
 
-Returns all admin accounts. Accessible to all authenticated roles.
+Returns the admin accounts, sorted by email address. A `super_admin` sees all of them, an `admin` sees all except the super admins, and a `domain_admin` sees only their own account.
 
 ```bash
 curl https://mail.example.com/api/v1/admins \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -256,6 +274,7 @@ curl https://mail.example.com/api/v1/admins \
       "email": "admin@example.com",
       "role": "super_admin",
       "totp_enabled": true,
+      "created_at": "2026-03-01T08:00:00Z",
       "last_login_at": "2026-04-04T12:00:00Z"
     },
     {
@@ -263,6 +282,7 @@ curl https://mail.example.com/api/v1/admins \
       "email": "ops@example.com",
       "role": "admin",
       "totp_enabled": false,
+      "created_at": "2026-03-10T08:00:00Z",
       "last_login_at": "2026-04-03T09:00:00Z"
     }
   ]
@@ -280,15 +300,66 @@ Creates a new admin account. Requires `super_admin` role.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `email` | string | Yes | Admin email address. |
-| `password` | string | Yes | Initial password. |
-| `role` | string | No | Role assignment (default `admin`). |
+| `password` | string | Yes | Initial password, 8 to 128 characters. |
+| `role` | string | No | `super_admin`, `admin` (default), or `domain_admin`. |
+| `domain_ids` | array | For `domain_admin` | IDs of the domains this admin manages. |
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/admins \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
-  -d '{"email": "newadmin@example.com", "password": "strong-password", "role": "domain_admin"}'
+  -d '{
+    "email": "newadmin@example.com",
+    "password": "a-strong-passphrase",
+    "role": "domain_admin",
+    "domain_ids": ["0192abc0-def1-7000-8000-000000000001"]
+  }'
 ```
+
+The response (201 Created) is the new admin, with the same fields as in the list.
+
+**Errors:**
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `MISSING_FIELDS` | 400 | `email` or `password` is missing. |
+| `INVALID_EMAIL` | 400 | Not a valid email address. |
+| `WEAK_PASSWORD` | 400 | The password is shorter than 8 or longer than 128 characters. |
+| `INVALID_ROLE` | 400 | Unknown role. |
+| `MISSING_DOMAINS` | 400 | A `domain_admin` needs at least one domain in `domain_ids`. |
+| `ADMIN_EXISTS` | 409 | There already is an admin with this email address. |
+
+### Update admin
+
+```
+PATCH /api/v1/admins/{id}
+```
+
+Changes an admin account. Requires `super_admin` role. Only include the fields you want to change.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `email` | string | New email address. |
+| `password` | string | New password, 8 to 128 characters. |
+| `role` | string | New role. When changing to `domain_admin`, also send `domain_ids`. |
+| `domain_ids` | array | Replaces the domains of a `domain_admin`. |
+| `totp_code` | string | Your own current TOTP code. Required if your account has TOTP enabled. |
+
+```bash
+curl -X PATCH https://mail.example.com/api/v1/admins/0192abc0-... \
+  -H "Authorization: Bearer vectis_abc123..." \
+  -H "Content-Type: application/json" \
+  -d '{"role": "admin", "totp_code": "482910"}'
+```
+
+**Errors**, in addition to those for creating an admin:
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `NO_FIELDS` | 400 | Nothing to change was sent. |
+| `TOTP_REQUIRED` | 400 | `totp_code` is missing. |
+| `TOTP_INVALID` | 401 | Wrong TOTP code. |
+| `LAST_SUPER_ADMIN` | 400 | The last super admin can't get another role. |
 
 ### Delete admin
 
@@ -296,12 +367,15 @@ curl -X POST https://mail.example.com/api/v1/admins \
 DELETE /api/v1/admins/{id}
 ```
 
-Deletes an admin account. Requires `super_admin` role. All sessions for the admin are invalidated. Audit log entries are preserved with the admin ID set to null.
+Deletes an admin account. Requires `super_admin` role and the header `X-Confirm-Delete: true`. The admin's sessions and API keys stop working, and the [webhooks](/api/webhooks/) this admin created are deleted. If you still need those, create them again from another account first. Audit log entries are kept, without the admin ID.
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/admins/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..." \
+  -H "X-Confirm-Delete: true"
 ```
+
+**Errors:** `CONFIRMATION_REQUIRED` (400) without the header, `CANNOT_DELETE_SELF` (400) for your own account, and `LAST_SUPER_ADMIN` (400) for the last super admin.
 
 ## Roles
 
@@ -309,11 +383,11 @@ Vectis uses three roles with escalating privileges:
 
 | Role | Permissions |
 |------|------------|
-| `domain_admin` | Manage mailboxes and aliases for assigned domains only. View analytics for assigned domains. Send from assigned domains. |
-| `admin` | Everything `domain_admin` can do, plus: manage domains, manage webhooks, view abuse dashboard, manage Sieve filters, access all domains. |
+| `domain_admin` | For assigned domains only: manage mailboxes, aliases, and Sieve filters, view messages and analytics, and send email. |
+| `admin` | Everything `domain_admin` can do, for all domains, plus: manage domains, manage webhooks, view the abuse dashboard. |
 | `super_admin` | Everything `admin` can do, plus: manage other admins, manage configuration, orchestrator control, backup/restore, view audit logs, system health, cluster management. |
 
-Domain admins are assigned to specific domains via a junction table. They can only see and manage resources within those domains.
+Domain admins are assigned to specific domains with `domain_ids`. They can only see and manage resources within those domains.
 
 ## Session management
 
@@ -327,7 +401,7 @@ Returns all active sessions for the current admin.
 
 ```bash
 curl https://mail.example.com/api/v1/auth/sessions \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -337,6 +411,7 @@ curl https://mail.example.com/api/v1/auth/sessions \
   "data": [
     {
       "id": "0192abc0-def1-7000-8000-000000000060",
+      "admin_id": "0192abc0-def1-7000-8000-000000000050",
       "ip_address": "203.0.113.10",
       "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)...",
       "created_at": "2026-04-04T12:00:00Z",
@@ -352,11 +427,11 @@ curl https://mail.example.com/api/v1/auth/sessions \
 DELETE /api/v1/auth/sessions/{id}
 ```
 
-Invalidates a specific session. Use this to sign out a particular device.
+Invalidates one of your own sessions. Use this to sign out a particular device.
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/auth/sessions/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## API key management
@@ -373,7 +448,7 @@ Returns API keys. `super_admin` sees all keys; other roles see only their own.
 
 ```bash
 curl https://mail.example.com/api/v1/api-keys \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -385,16 +460,18 @@ curl https://mail.example.com/api/v1/api-keys \
       "id": "0192abc0-def1-7000-8000-000000000070",
       "admin_id": "0192abc0-def1-7000-8000-000000000050",
       "name": "Production sending key",
-      "key_prefix": "vectis_sk_abc1",
+      "key_prefix": "vectis_a1b2c3d4",
       "scoped_domain_ids": ["0192abc0-def1-7000-8000-000000000001"],
       "rate_limit": 60,
+      "active": true,
       "last_used_at": "2026-04-04T11:55:00Z",
-      "expires_at": null,
       "created_at": "2026-03-15T10:00:00Z"
     }
   ]
 }
 ```
+
+`scoped_domain_ids`, `last_used_at`, and `expires_at` are only present when they have a value.
 
 ### Create API key
 
@@ -407,13 +484,13 @@ Creates a new API key. The raw key is returned only in this response -- store it
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `name` | string | Yes | -- | Descriptive name for the key. |
-| `scoped_domain_ids` | array | No | `[]` | Restrict key to specific domains. Empty = all accessible domains. |
+| `scoped_domain_ids` | array | For a `domain_admin` | `[]` | Restrict key to specific domains. Empty = all domains. |
 | `rate_limit` | integer | No | `60` | Requests per minute. Set to `0` for unlimited. |
 | `expires_in_days` | integer | No | _(never)_ | Number of days until the key expires. `0` or omit for no expiry. |
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/api-keys \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Transactional sending",
@@ -428,14 +505,15 @@ curl -X POST https://mail.example.com/api/v1/api-keys \
 ```json
 {
   "data": {
-    "key": "vectis_sk_f8a2b1c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0",
+    "key": "vectis_cbad647aac89c104ce5e1d21ba536666dcf1bc1aaeb4056835b384575874eb2b",
     "api_key": {
       "id": "0192abc0-def1-7000-8000-000000000071",
       "admin_id": "0192abc0-def1-7000-8000-000000000050",
       "name": "Transactional sending",
-      "key_prefix": "vectis_sk_f8a2",
+      "key_prefix": "vectis_cbad647a",
       "scoped_domain_ids": ["0192abc0-def1-7000-8000-000000000001"],
       "rate_limit": 120,
+      "active": true,
       "expires_at": "2026-07-03T12:00:00Z",
       "created_at": "2026-04-04T12:00:00Z"
     }
@@ -444,6 +522,8 @@ curl -X POST https://mail.example.com/api/v1/api-keys \
 ```
 
 The `key` field contains the full API key. It is only shown at creation time. The server stores only the SHA-256 hash -- the raw key cannot be recovered.
+
+A new key can't reach more domains than its creator. A `domain_admin`, or a request with a restricted key, that asks for more gets `SCOPE_ESCALATION` (403).
 
 ### Revoke API key
 
@@ -455,7 +535,7 @@ Revokes an API key immediately. Admins can revoke their own keys; `super_admin` 
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/api-keys/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## Audit log
@@ -466,18 +546,45 @@ curl -X DELETE https://mail.example.com/api/v1/api-keys/0192abc0-... \
 GET /api/v1/audit
 ```
 
-Returns audit log entries. `domain_admin` users see only events related to their assigned domains.
+Returns audit log entries, newest first. Requires `super_admin` role. Entries are kept for 90 days, unless you set another number of days with `retention_days` under `audit` in `config.yaml`.
 
 **Query parameters:**
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
+| `action` | string | Only this action, for example `mailbox.create`. |
+| `resource_type` | string | Only this type of resource, for example `mailbox`. |
+| `admin_id` | string (UUID) | Only actions of this admin. |
 | `cursor` | string | Pagination cursor. |
 | `limit` | integer | Items per page (default 50, max 200). |
 
 ```bash
-curl "https://mail.example.com/api/v1/audit?limit=20" \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+curl "https://mail.example.com/api/v1/audit?action=mailbox.create&limit=20" \
+  -H "Authorization: Bearer vectis_abc123..."
+```
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "0192abc0-def1-7000-8000-000000000080",
+      "admin_id": "0192abc0-def1-7000-8000-000000000050",
+      "action": "mailbox.create",
+      "resource_type": "mailbox",
+      "resource_id": "0192abc0-def1-7000-8000-000000000010",
+      "details": { "domain": "example.com", "local_part": "alice" },
+      "ip_address": "203.0.113.10",
+      "created_at": "2026-04-04T12:00:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "...",
+    "timestamp": "...",
+    "pagination": { "has_more": false }
+  }
+}
 ```
 
 ### Export audit log
@@ -486,7 +593,44 @@ curl "https://mail.example.com/api/v1/audit?limit=20" \
 GET /api/v1/audit/export
 ```
 
-Exports the full audit log. Requires `super_admin` role.
+Downloads audit log entries as a file, oldest first. Requires `super_admin` role. One export holds at most 10,000 entries, so split longer periods into several exports.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `format` | string | `json` | `json` or `csv`. |
+| `from` | string | 90 days ago | Start of the period, for example `2026-04-01T00:00:00Z`. |
+| `to` | string | now | End of the period, in the same format. |
+
+The filters `action`, `resource_type`, and `admin_id` work here too. Check the format of `from` and `to`: if a value can't be read, the default is used without an error.
+
+```bash
+curl "https://mail.example.com/api/v1/audit/export?format=csv&from=2026-04-01T00:00:00Z" \
+  -H "Authorization: Bearer vectis_abc123..." \
+  -o audit.csv
+```
+
+The JSON file doesn't have the usual `data` and `meta` fields. In both formats, `details` is JSON as a text:
+
+```json
+{
+  "exported_at": "2026-04-04T12:00:00Z",
+  "from": "2026-04-01T00:00:00Z",
+  "to": "2026-04-04T12:00:00Z",
+  "count": 1,
+  "entries": [
+    {
+      "id": "0192abc0-def1-7000-8000-000000000080",
+      "admin_id": "0192abc0-def1-7000-8000-000000000050",
+      "action": "mailbox.create",
+      "resource_type": "mailbox",
+      "resource_id": "0192abc0-def1-7000-8000-000000000010",
+      "details": "{\"domain\": \"example.com\", \"local_part\": \"alice\"}",
+      "ip_address": "203.0.113.10",
+      "created_at": "2026-04-04T12:00:00Z"
+    }
+  ]
+}
+```
 
 ## Related
 

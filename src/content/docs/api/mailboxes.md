@@ -19,8 +19,7 @@ Returns a paginated list of mailboxes.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `domain_id` | string (UUID) | Yes (for `domain_admin`) | Filter by domain. |
-| `active` | boolean | No | Filter by active status. |
+| `domain_id` | string (UUID) | Yes | The domain whose mailboxes to list. |
 | `cursor` | string | No | Pagination cursor. |
 | `limit` | integer | No | Items per page (default 50, max 200). |
 
@@ -28,7 +27,7 @@ Returns a paginated list of mailboxes.
 
 ```bash
 curl "https://mail.example.com/api/v1/mailboxes?domain_id=0192abc0-..." \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -37,16 +36,6 @@ curl "https://mail.example.com/api/v1/mailboxes?domain_id=0192abc0-..." \
 {
   "data": [
     {
-      "id": "0192abc0-def1-7000-8000-000000000010",
-      "domain_id": "0192abc0-def1-7000-8000-000000000001",
-      "local_part": "alice",
-      "display_name": "Alice Johnson",
-      "quota_mb": 2048,
-      "active": true,
-      "created_at": "2026-03-20T14:30:00Z",
-      "updated_at": "2026-03-20T14:30:00Z"
-    },
-    {
       "id": "0192abc0-def1-7000-8000-000000000011",
       "domain_id": "0192abc0-def1-7000-8000-000000000001",
       "local_part": "bob",
@@ -54,16 +43,31 @@ curl "https://mail.example.com/api/v1/mailboxes?domain_id=0192abc0-..." \
       "quota_mb": 1024,
       "active": true,
       "created_at": "2026-03-21T09:15:00Z",
-      "updated_at": "2026-03-21T09:15:00Z"
+      "updated_at": "2026-03-21T09:15:00Z",
+      "send_suspended": true,
+      "send_suspended_reason": "mailbox sending suspended: 501 recipients this hour (limit: 500)"
+    },
+    {
+      "id": "0192abc0-def1-7000-8000-000000000010",
+      "domain_id": "0192abc0-def1-7000-8000-000000000001",
+      "local_part": "alice",
+      "display_name": "Alice Johnson",
+      "quota_mb": 2048,
+      "active": true,
+      "created_at": "2026-03-20T14:30:00Z",
+      "updated_at": "2026-03-20T14:30:00Z",
+      "send_suspended": false
     }
   ],
   "meta": {
     "request_id": "...",
     "timestamp": "...",
-    "pagination": { "next_cursor": "", "has_more": false }
+    "pagination": { "has_more": false }
   }
 }
 ```
+
+A mailbox with `send_suspended` can't send, but still receives mail. See [Sending limits](/api/sending/#sending-limits).
 
 ## Create mailbox
 
@@ -79,16 +83,17 @@ Creates a new mailbox. The password is hashed with Argon2id before storage. A Ma
 |-------|------|----------|---------|-------------|
 | `domain_id` | string (UUID) | Yes | -- | ID of the parent domain. |
 | `local_part` | string | Yes | -- | Local part of the email address (before `@`). |
-| `password` | string | Yes | -- | Plaintext password (hashed server-side with Argon2id). |
-| `display_name` | string | No | `null` | Full name of the mailbox owner. |
+| `password` | string | Yes | -- | Plaintext password, 8 to 128 characters (hashed server-side with Argon2id). |
+| `display_name` | string | No | _(none)_ | Full name of the mailbox owner. |
 | `quota_mb` | integer | No | `1024` | Mailbox quota in megabytes. |
-| `active` | boolean | No | `true` | Whether the mailbox can send and receive mail. |
+
+A new mailbox is always active. To deactivate it, [update it](#update-mailbox).
 
 **Example:**
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/mailboxes \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "domain_id": "0192abc0-def1-7000-8000-000000000001",
@@ -111,7 +116,8 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
     "quota_mb": 2048,
     "active": true,
     "created_at": "2026-04-04T12:00:00Z",
-    "updated_at": "2026-04-04T12:00:00Z"
+    "updated_at": "2026-04-04T12:00:00Z",
+    "send_suspended": false
   },
   "meta": { "request_id": "...", "timestamp": "..." }
 }
@@ -120,17 +126,22 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 **Validation rules:**
 
 - The domain must exist and be active.
-- `local_part` must be unique within the domain.
-- If the domain has `max_mailboxes` set, creation fails if the limit is reached.
+- `local_part` must be unique within the domain and at most 64 characters long. It can contain the letters `a`&ndash;`z` and `A`&ndash;`Z`, digits, and the characters ``. ! # $ % & ' * + = ? ^ _ ` { | } ~ -``. Everything else is refused, including spaces, `/`, `@`, and accented letters.
+- If the domain has `max_mailboxes` set, creation fails once that limit is reached. Starter includes up to 25 mailboxes per domain.
 
 **Errors:**
 
 | Code | Status | Description |
 |------|--------|-------------|
 | `MISSING_FIELDS` | 400 | Required fields missing. |
-| `DOMAIN_NOT_FOUND` | 404 | Domain ID does not exist. |
-| `DOMAIN_INACTIVE` | 403 | Domain is deactivated. |
-| `CONFLICT` | 409 | Mailbox already exists for this local_part and domain. |
+| `INVALID_LOCAL_PART` | 400 | `local_part` is too long or contains characters that aren't allowed. |
+| `WEAK_PASSWORD` | 400 | The password is shorter than 8 or longer than 128 characters. |
+| `DOMAIN_NOT_FOUND` | 400 | Domain ID does not exist. |
+| `DOMAIN_INACTIVE` | 400 | Domain is deactivated. |
+| `FORBIDDEN` | 403 | You don't have access to this domain. |
+| `MAILBOX_LIMIT_REACHED` | 403 | The domain's `max_mailboxes` is reached (Pro and Enterprise). |
+| `LIMIT_EXCEEDED` | 403 | The mailbox limit is reached on Starter: 25, or the domain's `max_mailboxes` if that is lower. |
+| `MAILBOX_EXISTS` | 409 | Mailbox already exists for this local_part and domain. |
 
 ## Get mailbox
 
@@ -138,11 +149,11 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 GET /api/v1/mailboxes/{id}
 ```
 
-Returns full details for a single mailbox, including quota usage.
+Returns a single mailbox, with the same fields as in the list.
 
 ```bash
 curl https://mail.example.com/api/v1/mailboxes/0192abc0-def1-7000-8000-000000000010 \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## Update mailbox
@@ -166,7 +177,7 @@ Updates mailbox settings. Only include the fields you want to change.
 
 ```bash
 curl -X PATCH https://mail.example.com/api/v1/mailboxes/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"quota_mb": 4096, "display_name": "Alice M. Johnson"}'
 ```
@@ -175,7 +186,7 @@ curl -X PATCH https://mail.example.com/api/v1/mailboxes/0192abc0-... \
 
 ```bash
 curl -X PATCH https://mail.example.com/api/v1/mailboxes/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"password": "new-strong-passphrase"}'
 ```
@@ -186,18 +197,16 @@ curl -X PATCH https://mail.example.com/api/v1/mailboxes/0192abc0-... \
 DELETE /api/v1/mailboxes/{id}
 ```
 
-Deletes a mailbox. Requires the `X-Confirm-Delete: true` header to prevent accidental deletion.
+Deletes a mailbox **and all mail stored in it**. This can't be undone. Requires the `X-Confirm-Delete: true` header to prevent accidental deletion.
 
-Optionally archive the mailbox's mail data before deletion by including `{"archive": true}` in the request body. Archived mail is saved to `/var/vectis/archives/<domain>/<local_part>-<timestamp>/`.
+There is no `archive` option, although an earlier version of this page described one. Up to v0.1.69, the server ignores it and deletes the mail. Newer versions refuse such a request (`ARCHIVE_NOT_SUPPORTED`) and delete nothing. To keep the mail, save a copy first: download it with an IMAP client, or run [`vectis backup create`](/cli/commands/#vectis-backup-create) on the server.
 
 **Example:**
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/mailboxes/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
-  -H "X-Confirm-Delete: true" \
-  -H "Content-Type: application/json" \
-  -d '{"archive": true}'
+  -H "Authorization: Bearer vectis_abc123..." \
+  -H "X-Confirm-Delete: true"
 ```
 
 **Response:**
@@ -205,9 +214,7 @@ curl -X DELETE https://mail.example.com/api/v1/mailboxes/0192abc0-... \
 ```json
 {
   "data": {
-    "message": "Mailbox deleted",
-    "archived": true,
-    "archive_path": "/var/vectis/archives/example.com/alice-20260404-120000/"
+    "message": "Mailbox deleted"
   }
 }
 ```
@@ -218,7 +225,7 @@ Without the confirmation header, the API returns:
 {
   "error": {
     "code": "CONFIRMATION_REQUIRED",
-    "message": "Set X-Confirm-Delete: true header to confirm mailbox deletion"
+    "message": "Set X-Confirm-Delete: true header to confirm deletion"
   }
 }
 ```

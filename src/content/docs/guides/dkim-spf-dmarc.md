@@ -1,7 +1,7 @@
 ---
 title: "SPF, DKIM & DMARC Setup: Copy-Paste Records (2026)"
 description: "SPF, DKIM and DMARC explained: how the three standards work together, copy-paste DNS records, the Gmail/Yahoo bulk-sender rules, and how to verify each."
-lastUpdated: 2026-10-17
+lastUpdated: 2026-12-27
 faq:
   - q: "What's the difference between SPF, DKIM, and DMARC?"
     a: "SPF lists which servers may send mail for your domain. DKIM cryptographically signs each message so receivers can verify it was not altered and genuinely came from your domain. DMARC ties the two together: it checks that SPF or DKIM aligns with the visible From address, and tells receivers what to do — and where to send reports — when authentication fails. You need all three for reliable inbox placement."
@@ -14,19 +14,19 @@ faq:
   - q: "I published my DKIM record but it is not working — why?"
     a: "Allow 5–10 minutes for DNS propagation (some providers take up to 48 hours), and confirm the selector in your DNS matches the one Vectis signs with (shown under Domains → DKIM). The other common cause is a truncated public key: long keys may need to be split into multiple quoted strings within the same TXT record."
   - q: "Can I have more than one SPF record?"
-    a: "No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single v=spf1 record, and watch the 10-DNS-lookup limit — Vectis uses a direct ip4: mechanism, which does not count against it."
+    a: "No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single v=spf1 record, and watch the 10-DNS-lookup limit — the record that the Vectis API suggests, `v=spf1 mx a -all`, uses two of the ten; an `ip4:` entry adds none."
   - q: "What is DMARC alignment, and what is the difference between relaxed and strict?"
     a: "Alignment means the domain used by SPF or DKIM matches the domain in the visible From header. Relaxed alignment (the default) accepts the organisational domain, so mail.example.com aligns with example.com. Strict alignment requires an exact match. DMARC passes when at least one of SPF or DKIM both passes and aligns. Vectis signs DKIM with the exact domain, so both modes pass for a standard setup."
   - q: "How long before I move DMARC to p=reject?"
     a: "Spend 2–4 weeks at p=none reading the aggregate (rua) reports until every legitimate source authenticates cleanly, then 2–4 weeks at p=quarantine, then move to p=reject. Rushing to reject before your reports are clean can silently drop real mail, so let the data tell you when each source is ready."
   - q: "What is a DKIM selector?"
-    a: "A selector is a short label that picks which DKIM public key a receiver should look up — it lets one domain publish several keys at once (for rotation, or for different sending systems). The receiver reads the selector from the `s=` tag in the message's DKIM-Signature header, then queries `<selector>._domainkey.<domain>` for the matching key. Vectis Mail uses a date-based selector like `202606` and rotates it for you, so a new key never collides with the old one."
+    a: "A selector is a short label that picks which DKIM public key a receiver should look up — it lets one domain publish several keys at once (for rotation, or for different sending systems). The receiver reads the selector from the `s=` tag in the message's DKIM-Signature header, then queries `<selector>._domainkey.<domain>` for the matching key. Vectis Mail uses a date-based selector like `202606`. When you rotate the key, the new one gets its own selector, so both records can be published side by side."
   - q: "What does p=quarantine vs p=reject mean?"
     a: "They're the two enforcement levels of a DMARC policy. `p=quarantine` tells receivers to treat failing mail as suspicious — usually dropping it into the spam/junk folder, where it's still recoverable. `p=reject` tells them to refuse it outright at SMTP time, so it never reaches the mailbox. Start at `p=none` (monitor only), move to `p=quarantine` once your reports are clean, then to `p=reject` for full protection against spoofing."
   - q: "Why are my emails still going to spam with SPF, DKIM and DMARC set up?"
     a: "Authentication proves who sent the mail; it doesn't guarantee placement. The usual remaining causes are a missing or mismatched PTR (reverse DNS) record, a cold IP with no sending history, blocklist hits, or spammy content and link patterns. Fix PTR first (`dig -x <your-ip>` must return your mail hostname), warm a new IP gradually, and check your domain and IP against the major blocklists. See the deliverability and IP-warmup guides linked below."
   - q: "Which DKIM key type should I use — RSA-2048 or ed25519?"
-    a: "Use RSA-2048 as your baseline — every receiver supports it and 1024-bit keys are now considered weak. ed25519 keys are shorter and faster but not yet universally supported, so the modern best practice is to publish both and let receivers verify whichever they understand. Vectis Mail generates ed25519 and RSA keys and signs with both automatically, so there's nothing to configure."
+    a: "Use RSA-2048 — every receiver supports it and 1024-bit keys are now considered weak. ed25519 keys are shorter and faster but not yet universally supported, so an ed25519 key can only be an addition to an RSA key, not a replacement. Vectis Mail generates one RSA-2048 key per domain and signs with it automatically, so there's nothing to configure."
   - q: "Do I need BIMI?"
     a: "BIMI is optional. It displays your brand logo next to authenticated mail in supporting clients, but it requires DMARC at p=quarantine or p=reject first, and most issuers also require a Verified Mark Certificate. Get SPF, DKIM, and DMARC to enforcement first; treat BIMI as a later brand-polish step, not an authentication requirement."
 ---
@@ -106,7 +106,7 @@ Switch to `-all` once you have confirmed everything works.
 ### Common SPF mistakes
 
 - **Multiple SPF records.** A domain must have exactly one SPF TXT record. If you have two, SPF will return a permanent error (permerror) and most receivers will treat that as a fail.
-- **Too many DNS lookups.** SPF has a 10-lookup limit. Each `include:`, `a`, `mx`, and `redirect` counts as one lookup. If you exceed 10, SPF returns permerror. Vectis uses direct IP (`ip4:`) which does not count against this limit.
+- **Too many DNS lookups.** SPF has a 10-lookup limit. Each `include:`, `a`, `mx`, and `redirect` counts as one lookup. If you exceed 10, SPF returns permerror. The record that the Vectis API suggests, `v=spf1 mx a -all`, uses two of them. An `ip4:` entry, as in the record above, adds none.
 - **Forgetting the trailing `-all` or `~all`.** Without a mechanism that matches, SPF returns neutral, which many receivers treat as suspicious.
 
 ### Verify SPF
@@ -130,12 +130,12 @@ DKIM adds a cryptographic signature to every outgoing message. The receiving ser
 
 When you add a domain to Vectis, the system automatically:
 
-1. Generates DKIM key pairs (RSA-2048 plus ed25519)
-2. Stores the private keys at `/var/vectis/dkim/<domain>/<selector>.key` (mode 0600)
+1. Generates a DKIM key pair (RSA-2048)
+2. Stores the private key at `/var/vectis/dkim/<domain>/<selector>.key`
 3. Configures Rspamd to sign all outgoing mail for that domain
-4. Displays the public-key DNS record(s) in the dashboard and CLI output
+4. Displays the public-key DNS record in the dashboard and CLI output
 
-The DKIM selector is date-based by default (e.g., `202606`), making key rotation straightforward. You publish the records once; signing, the private key, and rotation are handled for you.
+The DKIM selector is date-based by default (e.g., `202606`). You publish the record once; Vectis handles the private key and the signing.
 
 ### Publishing the DKIM record
 
@@ -151,18 +151,21 @@ Copy the full value from the Vectis dashboard or CLI output. The public key is a
 
 ### DKIM key rotation
 
-Vectis supports zero-downtime key rotation:
+You can replace the DKIM key without failed signatures. The old and the new DNS record exist side by side for a while, because each key has its own selector:
 
-```bash
-# Via CLI
-vectis domain dkim-rotate example.com
+1. Create the new key with the API. The response contains the new DNS record:
 
-# Via API
-curl -X POST https://mail.example.com/api/v1/domains/DOMAIN_ID/dkim/rotate \
-  -H "Authorization: Bearer YOUR_TOKEN"
-```
+   ```bash
+   curl -X POST https://mail.example.com/api/v1/domains/DOMAIN_ID/dkim/rotate \
+     -H "Authorization: Bearer YOUR_TOKEN"
+   ```
 
-This generates a new key pair with a new selector, keeps the old key active for a transition period, and returns the new DNS record to publish. Once the new DNS record has propagated, the old key can be retired. Lower the DKIM record's TTL to 300 seconds a day before you rotate, so the new selector propagates quickly.
+2. Publish the new record right away, and keep the old one. The server still signs with the old key.
+3. Wait until the new record is visible, for example with `dig TXT 202612r._domainkey.example.com +short`.
+4. Run `vectis config apply` on the server. New mail is now signed with the new key.
+5. Remove the old record after a week, when mail signed with the old key has been delivered.
+
+Between steps 1 and 3, don't add or delete a domain, apply the configuration in the dashboard, or update Vectis: each of these also makes the server switch to the new key. Rotate a domain at most once per calendar month. See the [API reference](/api/domains/#rotate-dkim-key) for the details.
 
 ### Verify DKIM
 
@@ -397,7 +400,7 @@ Allow 5–10 minutes for DNS propagation (some providers take up to 48 hours), a
 
 ### Can I have more than one SPF record?
 
-No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single `v=spf1` record, and watch the 10-DNS-lookup limit — Vectis uses a direct `ip4:` mechanism, which doesn't count against it.
+No. A domain must have exactly one SPF TXT record. Two records produce a permanent error (permerror) that most receivers treat as a fail. Merge every sender into a single `v=spf1` record, and watch the 10-DNS-lookup limit — the record that the Vectis API suggests, `v=spf1 mx a -all`, uses two of the ten; an `ip4:` entry adds none.
 
 ### What is DMARC alignment, and what is the difference between relaxed and strict?
 
@@ -409,7 +412,7 @@ Spend 2–4 weeks at `p=none` reading the aggregate (`rua`) reports until every 
 
 ### What is a DKIM selector?
 
-A selector is a short label that picks which DKIM public key a receiver should look up — it lets one domain publish several keys at once (for rotation, or for different sending systems). The receiver reads the selector from the `s=` tag in the message's `DKIM-Signature` header, then queries `<selector>._domainkey.<domain>` for the matching key. Vectis Mail uses a date-based selector like `202606` and rotates it for you, so a new key never collides with the old one.
+A selector is a short label that picks which DKIM public key a receiver should look up — it lets one domain publish several keys at once (for rotation, or for different sending systems). The receiver reads the selector from the `s=` tag in the message's `DKIM-Signature` header, then queries `<selector>._domainkey.<domain>` for the matching key. Vectis Mail uses a date-based selector like `202606`. When you rotate the key, the new one gets its own selector, so both records can be published side by side.
 
 ### What does p=quarantine vs p=reject mean?
 
@@ -421,7 +424,7 @@ Authentication proves *who* sent the mail; it doesn't guarantee placement. The u
 
 ### Which DKIM key type should I use — RSA-2048 or ed25519?
 
-Use RSA-2048 as your baseline — every receiver supports it, and 1024-bit keys are now considered weak. ed25519 keys are shorter and faster but not yet universally supported, so the modern best practice is to publish both and let receivers verify whichever they understand. Vectis generates ed25519 and RSA keys and signs with both automatically, so there is nothing to configure.
+Use RSA-2048 — every receiver supports it, and 1024-bit keys are now considered weak. ed25519 keys are shorter and faster but not yet universally supported, so an ed25519 key can only be an addition to an RSA key, not a replacement. Vectis Mail generates one RSA-2048 key per domain and signs with it automatically, so there is nothing to configure.
 
 ### Do I need BIMI?
 

@@ -22,14 +22,14 @@ Returns a paginated list of domains.
 | `active` | boolean | Filter by active status. |
 | `cursor` | string | Pagination cursor. |
 | `limit` | integer | Items per page (default 50, max 200). |
-| `sort` | string | Sort field (e.g. `created_at`, `name`). |
-| `order` | string | `asc` or `desc`. |
+
+A `domain_admin`, or an API key restricted to specific domains, always gets all of its domains at once; the parameters have no effect.
 
 **Example:**
 
 ```bash
 curl "https://mail.example.com/api/v1/domains?active=true&limit=10" \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -42,10 +42,11 @@ curl "https://mail.example.com/api/v1/domains?active=true&limit=10" \
       "name": "example.com",
       "active": true,
       "dkim_enabled": true,
-      "dkim_selector": "202604",
-      "max_mailboxes": null,
-      "mailbox_count": 5,
-      "alias_count": 3,
+      "dkim_selector": "202603",
+      "dkim_key_path": "/var/vectis/dkim/example.com/202603.key",
+      "max_mailboxes": 50,
+      "verification_status": "verified",
+      "verification_token": "vectis-verify=3f9a...",
       "created_at": "2026-03-15T10:00:00Z",
       "updated_at": "2026-03-15T10:00:00Z"
     }
@@ -54,12 +55,13 @@ curl "https://mail.example.com/api/v1/domains?active=true&limit=10" \
     "request_id": "...",
     "timestamp": "2026-04-04T12:00:00Z",
     "pagination": {
-      "next_cursor": "",
       "has_more": false
     }
   }
 }
 ```
+
+`max_mailboxes`, the [spam overrides](#create-domain), and `strip_submission_headers` are only present when they are set.
 
 ## Create domain
 
@@ -74,18 +76,20 @@ Creates a new domain. Automatically generates a DKIM key pair and configures Rsp
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Fully qualified domain name (e.g. `example.com`). |
-| `max_mailboxes` | integer | No | Maximum mailboxes allowed. Null = unlimited. |
+| `max_mailboxes` | integer | No | Maximum mailboxes for this domain. Omit for no limit. On Starter, the limit is never higher than 25 per domain. |
 | `spam_threshold` | number | No | **Pro.** Per-domain spam score: mail at or above it is marked as spam and filed to Junk. 0.1&ndash;999.9, one decimal place. Omit to use the system default (`rspamd.spam_threshold` in `config.yaml`). |
 | `reject_threshold` | number | No | **Pro.** Per-domain reject score: mail at or above it is rejected at SMTP. 0.1&ndash;999.9. Omit to use the system default. |
 | `greylist_enabled` | boolean | No | **Pro.** Turn greylisting on or off for this domain. Omit to follow the system setting. |
 
-The three per-domain spam overrides need a Pro licence (the `advanced_spam` feature). When a domain has no override, the field is omitted from responses and the system-wide value applies.
+Up to v0.1.69, a domain created on Starter is saved with `max_mailboxes: 25`, and keeps that limit after an upgrade until you raise it with [`PATCH`](#update-domain).
+
+The three per-domain spam overrides need a Pro license (the `advanced_spam` feature). When a domain has no override, the field is omitted from responses and the system-wide value applies.
 
 **Example:**
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"name": "example.com"}'
 ```
@@ -95,23 +99,34 @@ curl -X POST https://mail.example.com/api/v1/domains \
 ```json
 {
   "data": {
-    "id": "0192abc0-def1-7000-8000-000000000001",
-    "name": "example.com",
-    "active": true,
-    "dkim_enabled": true,
-    "dkim_selector": "202604",
-    "max_mailboxes": null,
-    "dkim_record": {
-      "type": "TXT",
-      "name": "202604._domainkey.example.com",
-      "value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh..."
+    "domain": {
+      "id": "0192abc0-def1-7000-8000-000000000001",
+      "name": "example.com",
+      "active": true,
+      "dkim_enabled": true,
+      "dkim_selector": "202604",
+      "dkim_key_path": "/var/vectis/dkim/example.com/202604.key",
+      "verification_status": "pending",
+      "verification_token": "vectis-verify=3f9a...",
+      "created_at": "2026-04-04T12:00:00Z",
+      "updated_at": "2026-04-04T12:00:00Z"
     },
-    "created_at": "2026-04-04T12:00:00Z",
-    "updated_at": "2026-04-04T12:00:00Z"
+    "dkim": {
+      "dns_name": "202604._domainkey.example.com",
+      "dns_value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...",
+      "selector": "202604",
+      "key_path": "/var/vectis/dkim/example.com/202604.key"
+    },
+    "dns": {
+      "spf": "v=spf1 mx a -all",
+      "dmarc": "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; fo=1"
+    }
   },
   "meta": { "request_id": "...", "timestamp": "..." }
 }
 ```
+
+`dkim` and `dns` contain the TXT records to publish: the DKIM record under `dns_name`, SPF on the domain itself, and DMARC on `_dmarc.<domain>`.
 
 **What happens on creation:**
 
@@ -125,10 +140,12 @@ curl -X POST https://mail.example.com/api/v1/domains \
 
 | Code | Status | Description |
 |------|--------|-------------|
-| `DOMAIN_EXISTS` | 409 | Domain already registered. |
 | `MISSING_FIELDS` | 400 | `name` is required. |
+| `INVALID_DOMAIN` | 400 | `name` isn't a valid domain name. |
+| `DOMAIN_EXISTS` | 409 | Domain already registered. |
+| `LIMIT_EXCEEDED` | 403 | Starter includes 3 domains. |
 | `INVALID_THRESHOLD` | 400 | A threshold is outside 0.1&ndash;999.9. |
-| `FEATURE_NOT_AVAILABLE` | 403 | A per-domain spam override was set without a Pro licence. |
+| `FEATURE_NOT_AVAILABLE` | 403 | A per-domain spam override was set without a Pro license. |
 
 ## Get domain
 
@@ -136,11 +153,11 @@ curl -X POST https://mail.example.com/api/v1/domains \
 GET /api/v1/domains/{id}
 ```
 
-Returns full details for a single domain, including DKIM status and mailbox count.
+Returns a single domain, with the same fields as in the list.
 
 ```bash
 curl https://mail.example.com/api/v1/domains/0192abc0-def1-7000-8000-000000000001 \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## Update domain
@@ -156,20 +173,33 @@ Updates domain settings. Only the fields you include in the request body are cha
 | Field | Type | Description |
 |-------|------|-------------|
 | `active` | boolean | Enable or disable the domain. |
-| `max_mailboxes` | integer/null | Maximum mailboxes. Null = unlimited. |
+| `max_mailboxes` | integer | Maximum mailboxes for this domain. An existing limit can be changed but not removed: `null` has no effect. |
 | `spam_threshold` | number/null | **Pro.** Per-domain spam (Junk) score. `null` clears the override. |
 | `reject_threshold` | number/null | **Pro.** Per-domain SMTP reject score. `null` clears the override. |
 | `greylist_enabled` | boolean/null | **Pro.** Per-domain greylisting. `null` returns the domain to the system setting. |
+| `strip_submission_headers` | array/null | **Pro.** Names of extra headers to remove from mail this domain sends (up to 20). `null` or `[]` clears the list. |
+| `dkim_enabled` | boolean | Sign this domain's mail with DKIM. Run `vectis config apply` on the server afterwards. |
+| `dkim_selector` | string | Selector of the current key. The DNS record has to be published under the new name first. Run `vectis config apply` on the server afterwards. To replace the key, [rotate it](#rotate-dkim-key) instead. |
 
-For the three spam overrides, a field you leave out is unchanged, and an explicit `null` clears the override so the domain follows the system-wide value again. Setting a value needs a Pro licence; clearing one works on any plan.
+For the Pro fields, a field you leave out is unchanged, and an explicit `null` clears it so the domain follows the system-wide setting again. Setting a value needs a Pro license; clearing one works on any plan.
 
 ```bash
 # Pro: file mail to this domain as spam from a score of 5.0, and keep the system reject score
 curl -X PATCH https://mail.example.com/api/v1/domains/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{"spam_threshold": 5.0, "reject_threshold": null}'
 ```
+
+**Errors:**
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `INVALID_THRESHOLD` | 400 | A threshold is outside 0.1&ndash;999.9. |
+| `INVALID_DKIM_SELECTOR` | 400 | The selector is empty, longer than 63 characters, or not a valid DNS name: letters, digits, and hyphens, with dots between the parts. A part can't start or end with a hyphen. |
+| `INVALID_STRIP_HEADERS` | 400 | More than 20 headers, an invalid header name, or a header that can't be removed. |
+| `FEATURE_NOT_AVAILABLE` | 403 | A Pro field was set without a Pro license. |
+| `NOT_FOUND` | 404 | Domain does not exist. |
 
 ## Delete domain
 
@@ -177,11 +207,11 @@ curl -X PATCH https://mail.example.com/api/v1/domains/0192abc0-... \
 DELETE /api/v1/domains/{id}
 ```
 
-Deletes a domain. Fails with `409 Conflict` if the domain still has mailboxes or aliases. You must delete all mailboxes and aliases first to prevent accidental data loss.
+Deletes a domain. This fails with HTTP 409 while the domain still has mailboxes (`DOMAIN_HAS_MAILBOXES`) or aliases (`DOMAIN_HAS_ALIASES`): delete those first.
 
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/domains/0192abc0-... \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Error (409):**
@@ -189,24 +219,24 @@ curl -X DELETE https://mail.example.com/api/v1/domains/0192abc0-... \
 ```json
 {
   "error": {
-    "code": "CONFLICT",
-    "message": "Cannot delete domain: 5 mailboxes and 3 aliases still exist",
-    "details": { "mailbox_count": 5, "alias_count": 3 }
+    "code": "DOMAIN_HAS_MAILBOXES",
+    "message": "Cannot delete domain with existing mailboxes",
+    "details": { "mailbox_count": 5 }
   }
 }
 ```
 
-## Verify domain DNS
+## Verify domain ownership
 
 ```
 POST /api/v1/domains/{id}/verify
 ```
 
-Runs DNS verification checks for the domain (MX, SPF, DKIM TXT record, DMARC). Returns the status of each record.
+Looks for the domain's verification token in its DNS and marks the domain as verified when it's there. First add the domain's `verification_token` as a TXT record on the domain itself. Mail works without this step. To check MX, SPF, DKIM, and DMARC, use the [deliverability check](#deliverability-check).
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../verify \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -215,13 +245,16 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../verify \
 {
   "data": {
     "domain": "example.com",
-    "mx": { "status": "pass", "records": ["mail.example.com"] },
-    "spf": { "status": "pass", "record": "v=spf1 mx a ip4:203.0.113.10 -all" },
-    "dkim": { "status": "pass", "selector": "202604" },
-    "dmarc": { "status": "warn", "record": "v=DMARC1; p=none" }
+    "verification_status": "pending",
+    "verification_token": "vectis-verify=3f9a...",
+    "txt_record_name": "example.com",
+    "txt_record_value": "vectis-verify=3f9a...",
+    "found": false
   }
 }
 ```
+
+When the record is found, `verification_status` is `verified` and `found` is `true`. An unknown domain ID gets `DOMAIN_NOT_FOUND` (404).
 
 ## Get DKIM record
 
@@ -233,7 +266,7 @@ Returns the DKIM public key as a DNS TXT record value, ready to copy into your D
 
 ```bash
 curl https://mail.example.com/api/v1/domains/0192abc0-.../dkim \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -241,13 +274,15 @@ curl https://mail.example.com/api/v1/domains/0192abc0-.../dkim \
 ```json
 {
   "data": {
-    "selector": "202604",
     "dns_name": "202604._domainkey.example.com",
-    "dns_type": "TXT",
-    "dns_value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh..."
+    "dns_value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...",
+    "selector": "202604",
+    "key_path": "/var/vectis/dkim/example.com/202604.key"
   }
 }
 ```
+
+A domain without a key gets HTTP 404 with the code `DKIM_NOT_CONFIGURED`.
 
 ## Generate DKIM key
 
@@ -255,11 +290,13 @@ curl https://mail.example.com/api/v1/domains/0192abc0-.../dkim \
 POST /api/v1/domains/{id}/dkim/generate
 ```
 
-Generates a new DKIM key pair. This replaces any existing key for the domain. Use this if you need to regenerate keys (e.g. after a key compromise).
+Creates the DKIM key for a domain that doesn't have one, for example after `vectis domain add --no-dkim`. The selector is the current year and month. Publish the DNS record from the response, which has the same fields as [Get DKIM record](#get-dkim-record), then run `vectis config apply` on the server to start signing.
+
+Don't use this endpoint for a domain that already has a key. [Rotate the key](#rotate-dkim-key) instead, so that the old and the new DNS record can exist side by side. In the month the key was created, this endpoint overwrites that key, and signatures fail until the DNS record is updated. In a later month, it creates a new key with a new selector, and the steps for a rotation apply.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## Rotate DKIM key
@@ -268,11 +305,18 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate 
 POST /api/v1/domains/{id}/dkim/rotate
 ```
 
-Rotates the DKIM key with a new selector. The old key remains active during a configurable transition window so that messages signed with the old key can still be verified. After the transition, update your DNS to remove the old selector.
+Creates a new DKIM key under a new selector: the current year and month followed by `r`. The server keeps signing with the old key until it writes its mail configuration again. That happens when you run `vectis config apply`, when you apply the configuration in the dashboard, when a domain is added or deleted through the API or the dashboard, and when Vectis is updated. To rotate without failed signatures:
+
+1. Call this endpoint and publish the DNS record from the response right away. Keep the old record.
+2. Wait until the new record is visible, for example with `dig TXT 202604r._domainkey.example.com +short`. Until then, avoid everything listed above.
+3. Run `vectis config apply` on the server. New mail is now signed with the new key.
+4. Remove the old record after a week, when mail signed with the old key has been delivered.
+
+Don't rotate the same domain twice in one calendar month (UTC). The second key gets the same selector and overwrites the first one, so signatures fail until you replace the DNS record.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/rotate \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -280,11 +324,10 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/rotate \
 ```json
 {
   "data": {
-    "old_selector": "202601",
-    "new_selector": "202604",
-    "new_dns_name": "202604._domainkey.example.com",
-    "new_dns_value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...",
-    "transition_note": "Keep the old DNS record for 48 hours to allow in-flight messages to verify."
+    "dns_name": "202604r._domainkey.example.com",
+    "dns_value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...",
+    "selector": "202604r",
+    "key_path": "/var/vectis/dkim/example.com/202604r.key"
   }
 }
 ```
@@ -295,11 +338,11 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/rotate \
 GET /api/v1/domains/{id}/deliverability
 ```
 
-Runs a comprehensive deliverability assessment for the domain, checking SPF, DKIM, DMARC, PTR records, and TLS configuration.
+Checks the domain's MX, SPF, DKIM, and DMARC records, its [verification](#verify-domain-ownership), and the server's PTR record.
 
 ```bash
 curl https://mail.example.com/api/v1/domains/0192abc0-.../deliverability \
-  -H "Authorization: Bearer vectis_sk_abc123..."
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 **Response:**
@@ -308,17 +351,23 @@ curl https://mail.example.com/api/v1/domains/0192abc0-.../deliverability \
 {
   "data": {
     "domain": "example.com",
-    "score": 95,
-    "checks": {
-      "spf": { "status": "pass", "detail": "v=spf1 mx a ip4:203.0.113.10 -all" },
-      "dkim": { "status": "pass", "detail": "RSA-2048, selector 202604" },
-      "dmarc": { "status": "pass", "detail": "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com" },
-      "ptr": { "status": "pass", "detail": "203.0.113.10 -> mail.example.com" },
-      "tls": { "status": "pass", "detail": "Valid certificate, TLS 1.3" }
-    }
+    "checks": [
+      { "name": "MX", "status": "pass", "value": "mail.example.com" },
+      { "name": "SPF", "status": "pass", "value": "v=spf1 mx a -all" },
+      { "name": "DKIM", "status": "pass", "value": "202604._domainkey.example.com (selector: 202604)" },
+      {
+        "name": "DMARC",
+        "status": "fail",
+        "hint": "No DMARC record. Add TXT at _dmarc.example.com: v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; fo=1"
+      },
+      { "name": "Verification", "status": "pass", "value": "Domain ownership verified" },
+      { "name": "PTR", "status": "pass", "value": "203.0.113.10 → mail.example.com" }
+    ]
   }
 }
 ```
+
+`status` is `pass`, `warn`, or `fail`. `value` is what was found, and `hint` says what to do about a problem.
 
 ## Related
 
