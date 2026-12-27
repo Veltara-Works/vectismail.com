@@ -15,6 +15,10 @@ export default defineConfig({
 	// src/ must use the trailing-slash form to avoid the 308 round-trip
 	// (PSI mobile penalty ~750ms per click before this was set).
 	trailingSlash: 'always',
+	// Since Astro 7, the default ('jsx') drops a line break between text and an
+	// inline element, so "See<newline><a>pricing</a>" was shown as "Seepricing".
+	// `true` keeps one space there.
+	compressHTML: true,
 	// Starlight forced `where` scoping site-wide until 0.43, which now defers to
 	// Astro's default (`attribute`). Attribute selectors are more specific than
 	// `:where()`, which would change how our styles apply on every page, not just
