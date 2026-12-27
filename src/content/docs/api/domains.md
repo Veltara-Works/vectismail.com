@@ -196,8 +196,8 @@ curl -X PATCH https://mail.example.com/api/v1/domains/0192abc0-... \
 | Code | Status | Description |
 |------|--------|-------------|
 | `INVALID_THRESHOLD` | 400 | A threshold is outside 0.1&ndash;999.9. |
-| `INVALID_DKIM_SELECTOR` | 400 | The selector is longer than 63 characters, or contains something other than letters, digits, hyphens, and dots. |
-| `INVALID_STRIP_HEADERS` | 400 | More than 20 headers, or a header that can't be removed. |
+| `INVALID_DKIM_SELECTOR` | 400 | The selector is empty, longer than 63 characters, or not a valid DNS name: letters, digits, and hyphens, with dots between the parts. A part can't start or end with a hyphen. |
+| `INVALID_STRIP_HEADERS` | 400 | More than 20 headers, an invalid header name, or a header that can't be removed. |
 | `FEATURE_NOT_AVAILABLE` | 403 | A Pro field was set without a Pro license. |
 | `NOT_FOUND` | 404 | Domain does not exist. |
 
@@ -292,7 +292,7 @@ POST /api/v1/domains/{id}/dkim/generate
 
 Creates the DKIM key for a domain that doesn't have one, for example after `vectis domain add --no-dkim`. The selector is the current year and month. Publish the DNS record from the response, which has the same fields as [Get DKIM record](#get-dkim-record), then run `vectis config apply` on the server to start signing.
 
-Don't use this endpoint for a domain that already has a key. In the month the key was created, it overwrites that key, and signatures fail until the DNS record is updated. [Rotate the key](#rotate-dkim-key) instead, so that the old and the new DNS record can exist side by side.
+Don't use this endpoint for a domain that already has a key. [Rotate the key](#rotate-dkim-key) instead, so that the old and the new DNS record can exist side by side. In the month the key was created, this endpoint overwrites that key, and signatures fail until the DNS record is updated. In a later month, it creates a new key with a new selector, and the steps for a rotation apply.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate \

@@ -131,7 +131,7 @@ An inbound message to several of your addresses sends one event for each of them
 
 - `mail.failed` and `mail.spam`. You can subscribe to them, but the server doesn't send them.
 - An event when the server gives up on a message after 5 days. In the [Messages API](/api/messages/), it stays `queued`.
-- `mail.delivered` for some messages to addresses on your own server. You still get `mail.received` for them.
+- `mail.delivered` for some messages to addresses on your own server. You still get `mail.received` for them, unless the message is marked as spam.
 
 ## Webhook payload format
 

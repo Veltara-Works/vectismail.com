@@ -54,7 +54,7 @@ curl https://mail.example.com/api/v1/domains \
   -H "Authorization: Bearer vectis_abc123..."
 ```
 
-API keys inherit the role of the admin who created them. They can be further restricted to specific domains via `scoped_domain_ids` at creation time. Endpoints that don't belong to one domain, such as admins, sessions, two-factor sign-in, creating a domain, the audit log, and the configuration, refuse a restricted key with `API_KEY_DOMAIN_SCOPE`. If a request has both a session cookie and an API key, the cookie is used. See the [Admin & RBAC API](/api/admin/) for key management endpoints.
+API keys inherit the role of the admin who created them. They can be further restricted to specific domains via `scoped_domain_ids` at creation time. Endpoints that don't belong to one domain, such as admins, sessions, two-factor setup, creating a domain, the audit log, and the configuration, refuse a restricted key with `API_KEY_DOMAIN_SCOPE`. If a request has both a session cookie and an API key, the cookie is used. See the [Admin & RBAC API](/api/admin/) for key management endpoints.
 
 ## Response format
 
@@ -178,7 +178,7 @@ When a limit is reached, the answer is HTTP 429.
 | Limit | Applies to | Default | Error code |
 |-------|-----------|---------|------------|
 | API key | All requests with the key | 60 requests per minute, or the `rate_limit` you set when creating the key | `API_KEY_RATE_LIMITED` |
-| Login | `POST /auth/login` | A limited number of attempts per IP address and per account. After that, wait 15 minutes. | `RATE_LIMITED` |
+| Login | `POST /auth/login` | A limited number of attempts per IP address and per account. After that, wait for the number of seconds in the `Retry-After` header, at most 15 minutes. | `RATE_LIMITED` |
 | Password reset | `POST /auth/reset-request` and `POST /auth/reset-password` | 5 requests in 15 minutes per IP address, for both together | `RATE_LIMITED` |
 | Sending | `POST /send` and `POST /send/batch` | See [Sending limits](/api/sending/#sending-limits) | `RATE_LIMIT_EXCEEDED` |
 | Reverse proxy | All requests from an IP address | 50 requests per second; 20 for `POST`, `PATCH`, and `DELETE`; 10 for all `/auth/...` endpoints. Short bursts can go to twice that. | None: this answer isn't JSON |
