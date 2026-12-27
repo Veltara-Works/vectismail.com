@@ -21,7 +21,7 @@ Registers a new webhook endpoint.
 |-------|------|----------|-------------|
 | `url` | string | Yes | HTTPS URL to receive webhook payloads. Must use `https://` and a publicly reachable host. |
 | `events` | array | Yes | [Event types](#event-types) to subscribe to. At least one required. |
-| `domain_id` | string (UUID) | No | Scope to a specific domain. Omit for all domains (global). |
+| `domain_id` | string (UUID) | No | Scope to a specific domain. Omit for all domains (global). A restricted API key must set it, to one of its own domains. |
 
 **Example:**
 
@@ -64,6 +64,7 @@ The `secret` is only returned at creation time. Store it securely -- you will ne
 | `INVALID_URL` | 400 | The URL doesn't use `https://`, or its host isn't publicly reachable. |
 | `INVALID_EVENT` | 400 | Unknown event type. |
 | `FORBIDDEN` | 403 | You don't have access to this domain. |
+| `API_KEY_DOMAIN_SCOPE` | 403 | A restricted API key must set `domain_id` when it creates a webhook. |
 
 ## List webhooks
 
@@ -118,20 +119,17 @@ curl -X DELETE https://mail.example.com/api/v1/webhooks/0192abc0-... \
 | `mail.sent` | Your server accepted a message for delivery (outbound). |
 | `mail.delivered` | The receiving server accepted the message, for one recipient. |
 | `mail.bounced` | The message was permanently refused, for one recipient. Temporary failures don't send an event: the server keeps trying for 5 days. |
+| `mail.failed` | The server gave up on the message after 5 days, for one recipient (since v0.1.70). |
 | `mail.complained` | A recipient's mail provider sent a complaint report (feedback loop) about one of your messages. |
 | `mail.received` | An inbound message arrived for one of your addresses (metadata only). |
 | `mail.received.full` | The same, with the full parsed body and attachments. |
 | `*` | Subscribe to all event types (wildcard). |
 
-The first four events are for messages sent with the [Sending API](/api/sending/). Mail sent from webmail or a mail app doesn't send events.
+The first five events are for messages sent with the [Sending API](/api/sending/). Mail sent from webmail or a mail app doesn't send events.
 
 An inbound message to several of your addresses sends one event for each of them. A message that the spam filter marks as spam goes to the Junk folder and sends no event. To get `mail.received` and `mail.received.full` for those messages too, set `inbound_notify_skip_spam: false` under `postfix` in `config.yaml` and run `vectis config apply`.
 
-**Not sent at the moment:**
-
-- `mail.failed` and `mail.spam`. You can subscribe to them, but the server doesn't send them.
-- An event when the server gives up on a message after 5 days. In the [Messages API](/api/messages/), it stays `queued`.
-- `mail.delivered` for some messages to addresses on your own server. You still get `mail.received` for them, unless the message is marked as spam.
+You can also subscribe to `mail.spam`, but the server doesn't send it at the moment.
 
 ## Webhook payload format
 
@@ -167,7 +165,7 @@ Each webhook delivery is an HTTP POST with a JSON body:
 
 Messages sent as part of a batch also have `"batch": true`.
 
-### mail.delivered and mail.bounced payload
+### mail.delivered, mail.bounced, and mail.failed payload
 
 ```json
 {
@@ -187,7 +185,9 @@ Messages sent as part of a batch also have `"batch": true`.
 }
 ```
 
-`delay` is the time in seconds since your server accepted the message, and `response` is the answer of the receiving server. In a `mail.bounced` event, `status` is `bounced`, and `dsn` and `response` give the reason, for example `5.1.1`.
+`delay` is the time in seconds since your server accepted the message, and `response` is the answer of the receiving server. In a `mail.bounced` event, `status` is `bounced`, and `dsn` and `response` give the reason, for example `5.1.1`. In a `mail.failed` event, `status` is `expired`, and `dsn` and `response` are from the last attempt.
+
+`recipient` is the address you sent the message to. If that address is an alias on your server, the event doesn't show where it leads: `relay` is empty, and so is `response` for `mail.delivered`. An alias that leads to several addresses sends each kind of event once, not once for each address.
 
 ### mail.complained payload
 

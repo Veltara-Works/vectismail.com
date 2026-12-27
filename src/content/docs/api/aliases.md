@@ -121,7 +121,7 @@ curl -X POST https://mail.example.com/api/v1/aliases \
   }'
 ```
 
-Set `source_local_part` to an empty string `""` to create a catch-all alias. Read [Catch-all behaviour](#catch-all-behaviour) first if the domain has mailboxes.
+Set `source_local_part` to an empty string `""` to create a catch-all alias.
 
 **Response (201 Created):**
 
@@ -222,7 +222,7 @@ curl -X DELETE https://mail.example.com/api/v1/aliases/0192abc0-... \
 
 When `source_local_part` is an empty string, the alias acts as a catch-all for the domain: it receives mail for addresses that don't exist. Without a catch-all, that mail is rejected (no such user).
 
-**Known problem:** at the moment, a catch-all also receives the mail for the domain's existing mailboxes, and for aliases that deliver to them. Until this is fixed, only use a catch-all on a domain without other mailboxes.
+Mail for existing mailboxes and aliases isn't affected. Up to v0.1.69, a catch-all also receives the mail for the domain's existing mailboxes, so on those versions, only use one on a domain without other mailboxes.
 
 Only one catch-all alias can exist per domain (enforced by the unique constraint on `domain_id` + `source_local_part`).
 

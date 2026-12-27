@@ -85,7 +85,7 @@ curl "https://mail.example.com/api/v1/analytics?period=7d" \
 | `received` | integer | Inbound messages received, without those marked as spam. |
 | `bounced` | integer | Bounces of messages sent with the Sending API, one per recipient. |
 | `spam` | integer | Always `0` at the moment. |
-| `failed` | integer | Always `0` at the moment. |
+| `failed` | integer | Messages sent with the Sending API that the server gave up on after 5 days, one per recipient (since v0.1.70). |
 | `size_bytes` | integer | Total inbound message size in bytes. |
 | `bounce_rate` | number | Bounced / sent * 100 (percentage, not rounded). |
 | `spam_rate` | number | Always `0` at the moment. |
