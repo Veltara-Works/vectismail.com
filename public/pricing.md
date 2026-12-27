@@ -2,7 +2,7 @@
 
 Machine-readable pricing for AI agents and programmatic buyers.
 Source of truth: https://vectismail.com/pricing/
-Last updated: 2026-06-21
+Last updated: 2026-12-27
 
 ---
 
@@ -42,12 +42,19 @@ Last updated: 2026-06-21
   - Unlimited mailboxes per domain
   - Per-domain analytics dashboard (delivery, bounce, open rate, click rate)
   - Per-domain spam controls (custom reject thresholds, greylisting toggle, allow/block lists)
+  - Custom admin branding (name, colour, logo)
   - OIDC SSO (Google, Azure AD, Keycloak)
   - Priority email support
 - **License:** BSL 1.1 core + commercial Pro license via ValidonX
-- **Activation:** ValidonX license key entered in admin UI or `secrets.yaml`.
-- **Free trial:** 30-day Pro trial available via ValidonX.
-- **Activation URL:** https://validonx.com/checkout/vectis-pro
+- **Buy:** https://vectismail.com/upgrade/
+- **Activation:** three keys (License Key, Service Key, Tenant ID) arrive by email after checkout; paste them on the admin UI's License page or set them in `secrets.yaml`.
+- **Free trial:** none. The Starter tier is free forever; upgrade when you need Pro.
+
+## Enterprise
+
+- **Price:** from $499 USD per tenant per month (custom pricing for larger organisations)
+- **Features included:** everything in Pro, plus SAML 2.0 SSO, SCIM 2.0 provisioning, GDPR DSAR export and erasure, and a business-hours support SLA
+- **Contact:** https://vectismail.com/talk-to-us/
 
 ## Infrastructure cost (separate from license)
 
@@ -58,18 +65,22 @@ Vectis Mail is self-hosted. You also need:
 
 Typical fully-loaded cost for a production install:
 - Starter tier: $5–$20/month (VPS only)
-- Pro tier: $34–$49/month (VPS + Pro subscription)
+- Pro tier: $44–$59/month (VPS + Pro subscription)
 
 This is a flat cost — does not scale with email volume.
 
 ## Cost comparison at scale
 
-| Monthly volume | SendGrid (Email API, Essentials/Pro) | Vectis Mail Pro (incl. VPS) |
-|---|---|---|
-| 10,000 emails | $19.95 | $49 flat |
-| 100,000 emails | $19.95–$89.95 | $49 flat |
-| 1,000,000 emails | $89.95–$200+ (with dedicated IP) | $49 flat |
-| 5,000,000+ emails | Premier custom ($2,000–$10,000+) | $49 flat (may need larger VPS) |
+SendGrid's Email API plans start at $19.95/month (Essentials) and $89.95/month
+(Pro), and the exact price depends on send volume and features (Twilio's pricing
+page, read 2026-12-27). Vectis Mail Pro costs the same at every volume:
+
+| Monthly volume | Vectis Mail Pro (incl. a $10 VPS) |
+|---|---|
+| 10,000 emails | $49 flat |
+| 100,000 emails | $49 flat |
+| 1,000,000 emails | $49 flat |
+| 5,000,000+ emails | $49 flat (may need a larger VPS) |
 
 ## What is NOT included
 
@@ -82,4 +93,4 @@ This is a flat cost — does not scale with email volume.
 - Live pricing page: https://vectismail.com/pricing/
 - Llms.txt: https://vectismail.com/llms.txt
 - API reference: https://vectismail.com/api/
-- Pro purchase: https://vectismail.com/contact/?reason=pro (temporary while upstream hotfix lands)
+- Pro purchase: https://vectismail.com/upgrade/
