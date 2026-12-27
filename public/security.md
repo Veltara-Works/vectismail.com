@@ -2,7 +2,7 @@
 
 Machine-readable security posture for AI agents and procurement reviewers.
 Source of truth: https://vectismail.com/privacy/ §11 (technical baseline) + product code.
-Last updated: 2026-05-18
+Last updated: 2026-12-27
 
 ---
 
@@ -111,11 +111,11 @@ Postfix and Dovecot **cannot** write to the database. Compromise of those proces
 
 Be transparent about what we don't ship yet:
 
-- **SOC 2 / ISO 27001 attestation** — not yet pursued. Pro tier exists; Enterprise tier (Phase 4, later in 2026) is the target framework for formal attestations.
+- **SOC 2 / ISO 27001 attestation** — not yet pursued.
 - **Hardware-security-module (HSM) integration** — not on the current roadmap.
 - **Customer-managed encryption keys (CMEK)** — not currently supported. Database is encrypted at the volume level if you configure your host's disk encryption; we don't manage it.
 - **Continuous SAST/DAST in CI** — partial. Govulncheck runs on releases; Semgrep + CodeQL ran for the 2026-05-17 pre-Stripe-flip audit (0 Critical findings) but are not yet wired into every PR.
-- **Penetration test (third-party)** — pending. Planned alongside Enterprise tier.
+- **Penetration test (third-party)** — pending.
 - **Bug bounty programme** — not yet. Security reports welcomed via `support@vectismail.com`.
 - **Managed hosting** — Vectis Mail is self-hosted only. We do not offer a managed/hosted version. (See pricing.md "What is NOT included".)
 

@@ -46,7 +46,7 @@ Last updated: 2026-12-27
 ## Pricing model
 
 - **Starter:** $0/month forever — 3 domains, 25 mailboxes per domain, full mail stack, sending API, webhooks, webmail, monitoring
-- **Pro:** $39 USD per tenant per month — unlimited domains, unlimited mailboxes, per-domain analytics, per-domain spam controls, OIDC SSO, priority support. One subscription covers unlimited installs your organisation operates.
+- **Pro:** $39 USD per tenant per month — unlimited domains, unlimited mailboxes, per-domain analytics, per-domain spam controls, custom admin branding, OIDC SSO, priority support. One subscription covers unlimited installs your organisation operates.
 - **Enterprise:** from $499 USD per tenant per month (custom pricing for larger organisations) — everything in Pro plus SAML 2.0 SSO, SCIM 2.0 provisioning, GDPR DSAR export and erasure, and a business-hours support SLA
 - **No per-email pricing.** Cost is flat regardless of volume.
 

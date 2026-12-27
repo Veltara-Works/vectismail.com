@@ -77,7 +77,7 @@ sudo vectis update apply
 ## Pro license activation
 
 1. Buy a Pro subscription at https://vectismail.com/upgrade/
-2. A welcome email brings three keys: License Key, Service Key and Tenant ID. Keep it safe: the Service Key is shown only there
+2. A welcome email brings three keys: License Key, Service Key and Tenant ID. Keep the email safe: the Service Key is shown only there
 3. At `https://mail.yourdomain.com/admin/license`, click "Already purchased? Paste credentials" and paste the three keys
 4. Pro features unlock within seconds; the license cache refreshes every 5 minutes
 

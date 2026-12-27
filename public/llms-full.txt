@@ -149,6 +149,7 @@ certificates (bring your own) are also supported via `tls.provider: custom`.
   both email-address and sender-domain scope. Edits take effect in seconds
   with no restart.
 - **OIDC SSO** — Google, Azure AD, Keycloak.
+- **Custom admin branding** — name, colour, logo.
 - **Priority email support** with target response times.
 
 ---
@@ -308,8 +309,8 @@ Endpoint groups (~60 endpoints total):
   audit log (`/audit`, super-admin only as of v0.1.13).
 - **Health** — `GET /health` — container + dependency health.
 - **License** — `GET /license` — current tier and entitlements.
-- **Account** — `GET /account/billing` — generates a one-shot signed URL to
-  the ValidonX billing portal.
+- **Account** — `POST /account/billing-portal-session` (super admin) — returns
+  a one-time link to the Stripe billing portal for your subscription.
 
 ### Sending example
 
@@ -401,11 +402,11 @@ entitlements cached in Postgres).
 
 | Vs | Pick Vectis Mail when |
 |---|---|
-| **Mailcow** | You want the same self-hosted mail stack but with an admin dashboard, REST API, and atomic update orchestrator instead of edit-files-and-pray + manual `mailcow.sh update`. |
-| **iRedMail** | You want a modern Go control plane + React admin UI instead of the legacy PHP admin and shell-script management surface. |
-| **Mail-in-a-Box** | You want production-shaped infrastructure (Docker, RBAC, atomic updates, MFA) instead of a single-script home-server setup. |
-| **SendGrid / Postmark / Mailgun** | Your monthly bill is climbing past $200 and the per-email model feels misaligned with your costs. Vectis ships the same sending API and inbound webhook flow at a flat $0–39/month. |
-| **Postal** | You want the same self-hosted SMTP-API split but with built-in webmail, IMAP/POP3, inbound email parsing, and one tool that does the whole mail server (not just outbound). |
+| **Mailcow** | You want a self-hosted mail stack with a transactional sending API and updates that roll back automatically if a check fails. |
+| **iRedMail** | You want one admin dashboard and one REST API for domains, mailboxes, sending and updates. |
+| **Mail-in-a-Box** | You want a Docker-based platform with role-based access, MFA, a sending API and updates that roll back automatically. |
+| **SendGrid / Postmark / Mailgun** | You want a price that doesn't rise with volume. Vectis Mail has its own sending API and inbound webhooks at a flat $0 (Starter) or $39 USD/month (Pro), plus the cost of your server. |
+| **Postal** | You want a sending API and full mailboxes in one server: IMAP, POP3, webmail and inbound webhooks. |
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Activating Pro
-description: "How to activate Vectis Mail Pro after checkout: paste the three keys from your welcome email to unlock unlimited domains, mailboxes, analytics and SSO."
+description: "How to activate Vectis Mail Pro after checkout: paste the three keys from your welcome email to unlock unlimited domains and mailboxes, analytics and SSO."
 howToName: Activate Vectis Mail Pro
 howToSteps:
   - name: Get your subscription details
@@ -97,6 +97,9 @@ Most servers can leave the fields under **Advanced (optional)** blank.
 Subscription ID and Server ID are only labels, and Base URL defaults to
 `https://api.validonx.com`.
 
+On v0.1.69 and earlier, the form also mentions a ValidonX dashboard. There is no
+customer sign-in there: the welcome email is the only place your keys appear.
+
 The server validates the keys against ValidonX in real time. If the
 subscription is active and the keys match, the page shows **PRO** and
 **active**, the date your cached entitlements expire, and the days of grace
@@ -182,5 +185,9 @@ When the API container starts, it reads the validonx_config DB row first
 (set by the License page), falling through to `secrets.yaml`. Either
 source provides the credentials; the DB takes precedence when both are
 populated.
+
+**Remove license** only clears keys that were entered on the License page. To
+change keys that are in `secrets.yaml`, edit the file and restart the API
+container with `docker restart vectis-api`.
 
 For most deployments the admin UI flow is the recommended path.
