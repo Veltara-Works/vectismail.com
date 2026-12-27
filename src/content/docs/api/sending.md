@@ -1,6 +1,6 @@
 ---
 title: "Sending Email"
-description: "Send individual and batch emails via the Vectis Mail API. Covers request format, attachments, domain scoping, and abuse detection."
+description: "Send individual and batch emails via the Vectis Mail API. Covers request format, attachments, size and sending limits, and domain scoping."
 ---
 
 The sending API allows you to send email programmatically through your Vectis server. Messages are submitted to Postfix for delivery, with DKIM signing handled automatically by Rspamd.
@@ -20,7 +20,7 @@ Sends a single email message.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `from` | object | Yes | Sender address. `{ "email": "...", "name": "..." }` |
-| `to` | array | Yes | Recipient addresses. At least one required. |
+| `to` | array | Yes | Recipient addresses. At least one required, and at most 100 in `to`, `cc`, and `bcc` together. |
 | `cc` | array | No | CC recipients. |
 | `bcc` | array | No | BCC recipients. |
 | `reply_to` | object | No | Reply-to address. |
@@ -29,6 +29,8 @@ Sends a single email message.
 | `html_body` | string | Conditional | HTML body. At least one of `text_body` or `html_body` required. |
 | `attachments` | array | No | File attachments (see below). |
 | `headers` | object | No | Custom headers. Keys must start with `X-`. |
+| `track_opens` | boolean | No | Track opens of the HTML body. See [Engagement tracking](/api/analytics/#engagement-tracking). |
+| `track_clicks` | boolean | No | Track clicks on links in the HTML body. |
 
 Each address object has the format:
 
@@ -42,7 +44,7 @@ The `name` field is optional in all address objects.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/send \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "from": { "email": "alice@example.com", "name": "Alice Johnson" },
@@ -63,13 +65,13 @@ curl -X POST https://mail.example.com/api/v1/send \
 ```json
 {
   "data": {
-    "message_id": "<20260404120000.abc123@example.com>"
+    "message_id": "5f2c8a1be04d4c7f9a36d1e07b52c493.1775304000123456789@mail.example.com"
   },
   "meta": { "request_id": "...", "timestamp": "..." }
 }
 ```
 
-The `message_id` is the RFC 5322 Message-ID assigned by Postfix. Use it to track the message in [webhooks](/api/webhooks/) and the [Messages API](/api/messages/).
+The `message_id` is the email's RFC 5322 Message-ID, without the angle brackets. It means that your server has accepted the message, not that it has been delivered. Use it to track the message in [webhooks](/api/webhooks/) and the [Messages API](/api/messages/).
 
 ## Send batch messages
 
@@ -89,7 +91,7 @@ Sends up to 100 messages in a single request. Each message is processed independ
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/send/batch \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "messages": [
@@ -120,11 +122,11 @@ curl -X POST https://mail.example.com/api/v1/send/batch \
     "results": [
       {
         "index": 0,
-        "message_id": "<20260404120000.abc123@example.com>"
+        "message_id": "5f2c8a1be04d4c7f9a36d1e07b52c493.1775304000123456789@mail.example.com"
       },
       {
         "index": 1,
-        "message_id": "<20260404120000.abc124@example.com>"
+        "message_id": "c81e4f0a7d3b49e2b6655f1d90a7e3c2.1775304000234567890@mail.example.com"
       }
     ]
   },
@@ -141,9 +143,9 @@ curl -X POST https://mail.example.com/api/v1/send/batch \
     "succeeded": 2,
     "failed": 1,
     "results": [
-      { "index": 0, "message_id": "<...>" },
+      { "index": 0, "message_id": "..." },
       { "index": 1, "error": "Sender domain 'unknown.com' is not managed by this server", "code": "DOMAIN_NOT_FOUND" },
-      { "index": 2, "message_id": "<...>" }
+      { "index": 2, "message_id": "..." }
     ]
   }
 }
@@ -158,12 +160,13 @@ Attachments are included inline as base64-encoded content.
 | `filename` | string | Yes | File name (e.g. `report.pdf`). |
 | `content_type` | string | Yes | MIME type (e.g. `application/pdf`). |
 | `content` | string | Yes | Base64-encoded file content. |
+| `content_id` | string | No | Shows the file inside the HTML body instead of attaching it. With `"content_id": "logo"`, refer to it as `<img src="cid:logo">`. |
 
 **Example with attachment:**
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/send \
-  -H "Authorization: Bearer vectis_sk_abc123..." \
+  -H "Authorization: Bearer vectis_abc123..." \
   -H "Content-Type: application/json" \
   -d '{
     "from": { "email": "alice@example.com" },
@@ -182,16 +185,16 @@ curl -X POST https://mail.example.com/api/v1/send \
 
 ### Size limits
 
-The **total message size** (headers, body, and all attachments combined) must not
-exceed **50 MB** by default. This is the server's `message_size_limit`, configurable
-per install up to a hard maximum of 100 MB.
+A request can be at most **1 MB**: the text, all attachments, and in a batch all
+messages together. Base64 makes files about a third larger, so there is room for
+roughly **750 KB** of files. A larger request is refused with `INVALID_JSON`.
 
-Because attachments are transmitted as base64, the encoded `content` is roughly
-33% larger than the raw file — so the practical raw-attachment ceiling under the
-default 50 MB limit is about **37 MB** across all attachments in a single message.
+To send larger attachments, use SMTP (port 465 or 587) with the login of a mailbox.
+There the server's `message_size_limit` applies: **50 MB** by default for the whole
+message, which is about 37 MB of files. You can set it to at most 100 MB.
 
 > The web client (webmail) applies its own **25 MB** per-message attachment-upload
-> limit in the compose UI, independent of the API limit above.
+> limit in the compose UI.
 
 ## Custom headers
 
@@ -224,42 +227,48 @@ from.email: alice@example.com
 
 If either check fails, the API returns a `403 Forbidden` error.
 
-## Abuse detection
+## Sending limits
 
-Vectis includes built-in abuse detection to protect your sending reputation:
+Vectis limits how much can be sent, to protect your server's reputation. Every recipient counts, including `cc` and `bcc`.
 
-- **Mailbox suspension:** If a mailbox has been suspended for abuse, sending from that address is blocked with a `MAILBOX_SUSPENDED` error.
-- **Rate limiting:** Per-mailbox and per-domain hourly sending rates are tracked. Exceeding the configured threshold triggers automatic suspension.
-- **Spike detection:** Sudden increases in sending volume generate alerts (but do not block sending unless the rate limit is exceeded).
+| Limit | Applies to | What happens |
+|-------|-----------|--------------|
+| 100 recipients per message | Every message | The message is refused (`TOO_MANY_RECIPIENTS`). |
+| 500 recipients per hour | A sender with a mailbox | The mailbox is suspended from sending: this message is refused with `RATE_LIMIT_EXCEEDED`, later ones with `MAILBOX_SUSPENDED`. An admin can lift the suspension on the Mailboxes page of the dashboard. |
+| 1,000 recipients per hour and domain | A sender without a mailbox, such as `noreply@` | Messages are refused with `RATE_LIMIT_EXCEEDED` until the next full hour. |
+| [IP warmup](/guides/ip-warmup/) limit of the day | Recipients outside your server, while warmup is active | Messages are refused with `WARMUP_LIMIT`. The `Retry-After` header gives the seconds until the limit resets. |
 
-When a mailbox is auto-suspended, the API returns HTTP 429:
+A sudden increase in sending is recorded for the admins, but doesn't block anything.
 
 ```json
 {
   "error": {
     "code": "RATE_LIMIT_EXCEEDED",
-    "message": "Sending rate exceeded: 500 messages in 1 hour from mailbox (limit: 200)"
+    "message": "mailbox sending suspended: 501 recipients this hour (limit: 500)"
   }
 }
 ```
 
 ## Webhook events
 
-Each successfully sent message triggers a `mail.sent` [webhook event](/api/webhooks/). Batch messages trigger one `mail.sent` event per message.
+Each successfully sent message triggers a `mail.sent` [webhook event](/api/webhooks/). Batch messages trigger one `mail.sent` event per message, with `"batch": true`.
 
 ## Errors
 
 | Code | Status | Description |
 |------|--------|-------------|
+| `INVALID_JSON` | 400 | The request isn't valid JSON, or is larger than 1 MB. |
 | `MISSING_FIELDS` | 400 | Required fields missing (from, to, subject, body). |
+| `TOO_MANY_RECIPIENTS` | 400 | More than 100 recipients in one message. |
 | `INVALID_SENDER` | 400 | Malformed sender email address. |
-| `INVALID_HEADER` | 400 | Custom header key does not start with `X-`. |
+| `INVALID_HEADER` | 400 | A custom header key doesn't start with `X-`, or a header field contains illegal characters. |
 | `DOMAIN_NOT_FOUND` | 403 | Sender domain is not managed by this server. |
 | `DOMAIN_INACTIVE` | 403 | Sender domain is deactivated. |
 | `FORBIDDEN` | 403 | Insufficient access to the sender domain. |
 | `API_KEY_DOMAIN_SCOPE` | 403 | API key not scoped to the sender domain. |
 | `MAILBOX_SUSPENDED` | 403 | Sending suspended for this mailbox. |
-| `RATE_LIMIT_EXCEEDED` | 429 | Sending rate limit exceeded. |
+| `RATE_LIMIT_EXCEEDED` | 429 | Hourly sending limit exceeded. |
+| `WARMUP_LIMIT` | 429 | Today's IP warmup limit is reached. |
 | `SEND_UNAVAILABLE` | 503 | Mail sending is not configured on this server. |
 | `SEND_FAILED` | 500 | Failed to submit message to Postfix. |
 | `EMPTY_BATCH` | 400 | Batch messages array is empty. |
