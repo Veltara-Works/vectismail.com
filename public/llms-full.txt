@@ -159,7 +159,7 @@ certificates (bring your own) are also supported via `tls.provider: custom`.
 
 | | Starter | Pro |
 |---|---|---|
-| Price | Free forever | $29 USD / tenant / month |
+| Price | Free forever | $39 USD / tenant / month |
 | Domains | Up to 3 | Unlimited |
 | Mailboxes / domain | Up to 25 | Unlimited |
 | Sending API + batch | Yes | Yes |
@@ -176,8 +176,13 @@ certificates (bring your own) are also supported via `tls.provider: custom`.
 | Per-domain analytics | — | Yes |
 | Per-domain spam controls | — | Yes |
 | OIDC SSO | — | Yes |
+| Custom admin branding | — | Yes |
 | Support | Community | Priority email |
 | Offline use if ValidonX unreachable (Pro) | n/a | Through current paid period |
+
+**Enterprise:** from $499 USD per tenant per month (custom pricing for larger organisations). Everything in
+Pro plus SAML 2.0 SSO, SCIM 2.0 provisioning, GDPR DSAR export and erasure, and a business-hours support SLA.
+Contact: https://vectismail.com/talk-to-us/
 
 **One Pro subscription covers unlimited Vectis installs across one tenant.**
 This is the per-tenant pricing model — multi-server, multi-customer
@@ -399,7 +404,7 @@ entitlements cached in Postgres).
 | **Mailcow** | You want the same self-hosted mail stack but with an admin dashboard, REST API, and atomic update orchestrator instead of edit-files-and-pray + manual `mailcow.sh update`. |
 | **iRedMail** | You want a modern Go control plane + React admin UI instead of the legacy PHP admin and shell-script management surface. |
 | **Mail-in-a-Box** | You want production-shaped infrastructure (Docker, RBAC, atomic updates, MFA) instead of a single-script home-server setup. |
-| **SendGrid / Postmark / Mailgun** | Your monthly bill is climbing past $200 and the per-email model feels misaligned with your costs. Vectis ships the same sending API and inbound webhook flow at a flat $0–29/month. |
+| **SendGrid / Postmark / Mailgun** | Your monthly bill is climbing past $200 and the per-email model feels misaligned with your costs. Vectis ships the same sending API and inbound webhook flow at a flat $0–39/month. |
 | **Postal** | You want the same self-hosted SMTP-API split but with built-in webmail, IMAP/POP3, inbound email parsing, and one tool that does the whole mail server (not just outbound). |
 
 ---

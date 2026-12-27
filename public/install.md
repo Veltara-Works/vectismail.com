@@ -2,7 +2,7 @@
 
 Machine-readable installation summary for AI agents and operators.
 Full installation guide: https://vectismail.com/getting-started/installation/
-Last updated: 2026-05-18
+Last updated: 2026-12-27
 
 ---
 
@@ -76,9 +76,9 @@ sudo vectis update apply
 
 ## Pro license activation
 
-1. Buy a Pro subscription at https://validonx.com/checkout/vectis-pro
-2. ValidonX emails you four credentials: `tenant_id`, `license_key`, `service_key`, and (optionally) `subscription_id`
-3. Paste into the admin UI at `https://mail.yourdomain.com/admin/license`
+1. Buy a Pro subscription at https://vectismail.com/upgrade/
+2. A welcome email brings three keys: License Key, Service Key and Tenant ID. Keep it safe: the Service Key is shown only there
+3. At `https://mail.yourdomain.com/admin/license`, click "Already purchased? Paste credentials" and paste the three keys
 4. Pro features unlock within seconds; the license cache refreshes every 5 minutes
 
 ## Backup
