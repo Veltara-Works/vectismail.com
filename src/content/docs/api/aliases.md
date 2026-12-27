@@ -184,7 +184,7 @@ Updates an alias. Only include the fields you want to change.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `destination` | string | New destination address(es). |
+| `destination` | string | New destination address(es). They replace the whole list, so include the ones you want to keep. |
 | `active` | boolean | Enable or disable the alias. |
 
 **Example:**
@@ -222,7 +222,7 @@ curl -X DELETE https://mail.example.com/api/v1/aliases/0192abc0-... \
 
 When `source_local_part` is an empty string, the alias acts as a catch-all for the domain: it receives mail for addresses that don't exist. Without a catch-all, that mail is rejected (no such user).
 
-Mail for existing mailboxes and aliases isn't affected. Up to v0.1.69, a catch-all also receives the mail for the domain's existing mailboxes, so on those versions, only use one on a domain without other mailboxes.
+Mail for active mailboxes and aliases isn't affected. Up to v0.1.69, a catch-all also receives the mail for the domain's existing mailboxes, so on those versions, only use one on a domain without other mailboxes.
 
 Only one catch-all alias can exist per domain (enforced by the unique constraint on `domain_id` + `source_local_part`).
 
