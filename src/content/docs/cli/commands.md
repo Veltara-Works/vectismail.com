@@ -252,6 +252,14 @@ vectis config apply
 |------|-------------|
 | `--dry-run` | Equivalent to `vectis config diff`. |
 
+The API reads `config.yaml` only when it starts, and this command doesn't restart it. So after every change in `config.yaml`, once this command has succeeded, also run:
+
+```bash
+sudo docker restart vectis-api
+```
+
+Until then, the dashboard and the API work with the old settings.
+
 **Exit codes:** `0` = applied successfully, `1` = partial failure, `2` = validation failed (no changes made).
 
 ## Domain management
@@ -454,14 +462,11 @@ Update plan generated:
 Executes the stored update plan. Takes a database snapshot before applying.
 
 ```bash
-vectis update apply
+sudo vectis update plan
+sudo vectis update apply
 ```
 
-**Flags:**
-
-| Flag | Description |
-|------|-------------|
-| `--force` | Generate a plan and apply it in one step (no prior plan required). |
+Without a plan, `vectis update apply` stops with an error and changes nothing.
 
 **Exit codes:** `0` = success, `1` = failed but rollback succeeded, `2` = failed and rollback also failed (manual intervention required).
 
@@ -481,11 +486,13 @@ vectis update rollback
 
 ### vectis update self
 
-Updates the Vectis CLI binary, orchestrator, and API containers.
+Updates the `vectis` command on the server to the latest release, and restarts the orchestrator and API containers in the version they have.
 
 ```bash
-vectis update self
+sudo vectis update self
 ```
+
+Run it after an update from the dashboard, because that updates the containers but not the `vectis` command. Until then, [`vectis verify`](#vectis-verify) reports a mismatch, although nothing is wrong. `vectis update apply` updates both.
 
 ## Verification commands
 
@@ -541,6 +548,43 @@ Installs and enables a systemd timer that runs `vectis verify` every 6 hours for
 ```bash
 sudo vectis verify install-timer --alert-to you@example.com --alert-from vectis-verify@example.com
 ```
+
+## Login protection commands
+
+### vectis fail2ban setup
+
+Blocks addresses that keep guessing passwords, with [Fail2ban](https://github.com/fail2ban/fail2ban) on the host. Servers installed with v0.1.70 or later have it from the start. Run it once on a server that was installed with an older version, and again after you change the SSH port.
+
+If you updated the server from the dashboard, run [`sudo vectis update self`](#vectis-update-self) first: an update from the dashboard doesn't include the `vectis` command itself.
+
+```bash
+sudo vectis fail2ban setup
+```
+
+| Logins | Blocked after | Blocked ports | Blocked for |
+|--------|---------------|---------------|-------------|
+| Mailboxes | 10 refused SMTP logins within a day | The mail app ports 465, 587, 993, 995, and 4190 | 1 hour, then twice as long each time it goes on, up to a week |
+| SSH | 5 refused logins within 10 minutes | The ports your SSH server uses | 1 hour |
+
+Incoming mail (port 25) is never blocked. For mailboxes, refused logins over IMAP, POP3, and webmail aren't counted, and IPv6 addresses aren't blocked.
+
+To see which addresses are blocked, or to unblock one:
+
+```bash
+sudo fail2ban-client status vectis-mail
+sudo fail2ban-client set vectis-mail unbanip 203.0.113.10
+```
+
+To never block an address, such as your office, add it to `ignoreip` in `/etc/fail2ban/jail.local`, then run `sudo systemctl restart fail2ban`:
+
+```ini
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1 203.0.113.10
+```
+
+To change other settings, such as `maxretry`, put them in `jail.local` under `[vectis-mail]` or `[sshd]`. Under `[DEFAULT]`, they don't change these two. The command replaces `/etc/fail2ban/jail.d/vectis.conf`, but never changes `jail.local`.
+
+**Exit codes:** `0` = mailbox and SSH logins are protected, `1` = something isn't protected. The message says what, and why.
 
 ## Backup commands
 
@@ -619,12 +663,13 @@ vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confir
 | `vectis mailbox remove` | Delete a mailbox. |
 | `vectis mailbox list` | List mailboxes. |
 | `vectis logs SERVICE` | View service logs. |
-| `vectis update plan` | Check for updates. |
-| `vectis update apply` | Apply an update plan. |
+| `vectis update plan` | Check for updates and make a plan. |
+| `vectis update apply` | Apply the plan. |
 | `vectis update rollback` | Roll back the last update. |
-| `vectis update self` | Update the Vectis binary. |
+| `vectis update self` | Update the `vectis` command itself. |
 | `vectis verify` | Prove the server runs exactly what was published. |
 | `vectis verify install-timer` | Schedule `vectis verify` with email alerts. |
+| `vectis fail2ban setup` | Block addresses that keep guessing passwords. |
 | `vectis backup create` | Create a backup. |
 | `vectis backup list` | List backups. |
 | `vectis backup restore` | Restore from a backup. |
