@@ -63,7 +63,7 @@ Built-in issuance uses HTTP-01, which requires:
 
 ## Custom certificates
 
-Vectis can't use a certificate of your own yet. `config.yaml` accepts `provider: custom` with `cert_path` and `key_path`, but Vectis doesn't use these files: HTTPS then shows a self-signed certificate, and the mail services keep the last Let's Encrypt certificate until it expires. Keep `provider: letsencrypt`.
+Vectis can't use a certificate of your own yet. `config.yaml` accepts `provider: custom` with `cert_path` and `key_path`, but Vectis doesn't use these files: HTTPS then shows a self-signed certificate, and the mail services don't get a new one. Keep `provider: letsencrypt`.
 
 ## TLS enforcement
 
