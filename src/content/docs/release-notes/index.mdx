@@ -61,7 +61,7 @@ standard protocols throughout.
   rather than bouncing. Mail between your own domains doesn't count.
   Progress is on the Deliverability dashboard; see the
   [IP warmup guide](/guides/ip-warmup/).
-- **Reports for mail that was given up.** When the server gives up on a
+- **Reports for mail the server gave up on.** When the server gives up on a
   message from the Sending API after 5 days, the message becomes `failed` and a
   [webhook](/api/webhooks/#event-types) can get `mail.failed`.
 - **Redis-backed filtering.** Rspamd shares the stack's Valkey store, so rate

@@ -124,7 +124,7 @@ From **v0.1.13**, Vectis applies per-container memory ceilings keyed off a `reso
 
 "Base" is `postgres` + `valkey` + `api` + `orchestrator` + `traefik` + `postfix` + `dovecot` + `rspamd` — the always-on services. Each optional service (webmail, observability stack, ClamAV, pgbouncer, cert-extractor) adds its own profile-scaled ceiling on top. Webmail and cert-extractor are on by default for new installs. These are ceilings, not typical use: a fresh `small` install with webmail uses about 1 GB.
 
-To switch profile after install, change `resources.profile` in `/etc/vectis/config.yaml`, then run `sudo vectis config apply`. It restarts the services whose limits changed.
+To switch profile after install, change `resources.profile` in `/etc/vectis/config.yaml`, then run `sudo vectis config apply`. It restarts every service whose limit changed, usually all of them, so expect a short interruption. The orchestrator's own limit changes with the next update.
 
 ## Download
 

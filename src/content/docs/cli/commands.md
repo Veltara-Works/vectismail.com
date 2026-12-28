@@ -429,7 +429,7 @@ vectis logs rspamd --since "2026-04-04T00:00:00Z" --follow
 Checks for available updates and generates an update plan.
 
 ```bash
-vectis update plan
+sudo vectis update plan
 ```
 
 **Example output:**
@@ -566,7 +566,7 @@ sudo vectis fail2ban setup
 | Mailboxes | 10 refused SMTP logins within a day | The mail app ports 465, 587, 993, 995, and 4190 | 1 hour, then twice as long each time it goes on, up to a week |
 | SSH | 5 refused logins within 10 minutes | The ports your SSH server uses | 1 hour |
 
-Incoming mail (port 25) is never blocked. For mailboxes, refused logins over IMAP, POP3, and webmail aren't counted, and IPv6 addresses aren't blocked.
+Incoming mail (port 25) is never blocked. For mailboxes, only refused SMTP logins from IPv4 addresses count.
 
 To see which addresses are blocked, or to unblock one:
 
@@ -575,7 +575,7 @@ sudo fail2ban-client status vectis-mail
 sudo fail2ban-client set vectis-mail unbanip 203.0.113.10
 ```
 
-To never block an address, such as your office, add it to `ignoreip` in `/etc/fail2ban/jail.local`, then run `sudo systemctl restart fail2ban`:
+To never block an address, such as your office, add it to `ignoreip` in `/etc/fail2ban/jail.local` (create the file if it doesn't exist), then run `sudo systemctl restart fail2ban`:
 
 ```ini
 [DEFAULT]
