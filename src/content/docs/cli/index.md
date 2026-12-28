@@ -53,7 +53,7 @@ sudo install vectis /usr/local/bin/vectis
 |------|-------------|
 | `--config-dir PATH` | Folder with `config.yaml` and `secrets.yaml` (default: `/etc/vectis/`). |
 | `--json` | Print the result as JSON. See [JSON output](#json-output). |
-| `--quiet` | Show less output. Only the `vectis backup` commands use it. |
+| `--quiet` | Show less output. Only `vectis backup create` and `vectis backup restore` use it. |
 | `--verbose` | Show more output. Only `vectis install` uses it. |
 | `--help`, `-h` | Show help for the command. |
 
@@ -68,6 +68,8 @@ Most commands use these exit codes:
 | `0` | Success. |
 | `1` | Failure (details in output). |
 | `2` | Missing or invalid input, or a configuration with errors. |
+
+An unknown flag or a missing argument, for example `vectis logs` without a service, gives `1`.
 
 Some commands give them a meaning of their own. For `vectis config diff`, for example, `1` means that changes are pending. The [command reference](/cli/commands/) lists these.
 

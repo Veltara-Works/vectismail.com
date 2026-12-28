@@ -188,11 +188,11 @@ If automatic renewal failed, it's almost always a renewal-time HTTP-01 failure a
 
 ```bash
 # Check Traefik's ACME activity
-docker logs vectis-traefik | grep -iE 'acme|renew|error'
+sudo docker logs vectis-traefik | grep -iE 'acme|renew|error'
 
 # Confirm the extractor sees the current cert
-docker logs vectis-cert-extractor
-docker exec vectis-cert-extractor vectis tls status | grep mail:
+sudo docker logs vectis-cert-extractor
+sudo docker exec vectis-cert-extractor vectis tls status | grep mail:
 ```
 
 Make sure port 80 is still reachable and your DNS still resolves to this server.

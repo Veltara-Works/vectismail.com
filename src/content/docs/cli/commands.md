@@ -530,9 +530,9 @@ Updates the `vectis` command on the server to the latest release, and restarts t
 sudo vectis update self
 ```
 
-Run it after an update from the dashboard, because that updates the containers but not the `vectis` command. Until then, [`vectis verify`](#vectis-verify) reports a mismatch, although nothing is wrong. `vectis update apply` updates both.
+Run it after an update from the dashboard, because that updates the containers but not the `vectis` command. Until then, [`vectis verify`](#vectis-verify) reports a mismatch, although nothing is wrong. `vectis update apply` updates both. If it ends with `Refreshing host CLI binary... skipped`, run `sudo vectis update self` afterwards.
 
-**Exit codes:** `0` = success, `1` = failed, `3` = the new `vectis` command failed its signature check, and nothing was changed (treat it as a security alert).
+**Exit codes:** `0` = the containers are running again, `1` = failed, `3` = the new `vectis` command failed its signature check, and nothing was changed (treat it as a security alert). If the first step says `skipped`, the new command couldn't be downloaded: run `sudo vectis update self` again later.
 
 ## Verification commands
 
