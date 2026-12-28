@@ -11,7 +11,7 @@ faq:
   - q: "How do I issue mail certificates if port 80 is blocked?"
     a: "Built-in Let's Encrypt issuance uses the HTTP-01 challenge, so port 80 must be reachable from the internet. If you can't open port 80 (or you need a wildcard certificate), obtain a certificate yourself — for example with your own acme.sh or certbot using a DNS-01 challenge — and point Vectis at it with provider: custom in config.yaml. You then own renewal."
   - q: "How do I check when my mail TLS certificate expires?"
-    a: "Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, check the Vectis health API, or run `vectis tls status` on the host. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds."
+    a: "Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, or run `sudo vectis domain check example.com` on the server with one of your domains: its TLS line shows the days left. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds."
 ---
 
 Vectis Mail encrypts all connections by default. A single Let's Encrypt certificate is issued and renewed by Traefik, and Vectis mirrors it to the mail services so HTTPS, SMTP, IMAP, and POP3 all serve the same certificate. There is no separate certificate client to run or babysit.
@@ -94,7 +94,7 @@ chmod 644 /etc/vectis/certs/fullchain.pem
 chmod 600 /etc/vectis/certs/privkey.pem
 
 # Apply the configuration
-vectis config apply
+sudo vectis config apply
 ```
 
 When using custom certificates, **you are responsible for renewal** — Vectis will not auto-renew them. Replace the files before they expire and run `vectis config apply` to reload.
@@ -162,8 +162,8 @@ openssl s_client -connect mail.example.com:993 -servername mail.example.com </de
 openssl s_client -connect mail.example.com:443 -servername mail.example.com </dev/null 2>/dev/null | \
   openssl x509 -noout -dates
 
-# Check all certs from the host
-vectis tls status
+# Check the mail certificate with Vectis (TLS line)
+sudo vectis domain check example.com
 ```
 
 ### Custom certificates (manual)
@@ -173,7 +173,7 @@ Replace the certificate files and reload:
 ```bash
 cp new-fullchain.pem /etc/vectis/certs/fullchain.pem
 cp new-privkey.pem   /etc/vectis/certs/privkey.pem
-vectis config apply
+sudo vectis config apply
 ```
 
 ## Verifying TLS
@@ -237,7 +237,7 @@ docker logs vectis-traefik | grep -iE 'acme|renew|error'
 
 # Confirm the extractor sees the current cert
 docker logs vectis-cert-extractor
-vectis tls status
+docker exec vectis-cert-extractor vectis tls status | grep mail:
 ```
 
 Make sure port 80 is still reachable and your DNS still resolves to this server. If you're on a custom certificate, renewal is your responsibility — replace the files and run `vectis config apply`.
@@ -279,7 +279,7 @@ Built-in Let's Encrypt issuance uses the HTTP-01 challenge, so port 80 must be r
 
 ### How do I check when my mail TLS certificate expires?
 
-Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, check the Vectis health API, or run `vectis tls status` on the host. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds.
+Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, or run `sudo vectis domain check example.com` on the server with one of your domains: its TLS line shows the days left. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds.
 
 ## Next steps
 

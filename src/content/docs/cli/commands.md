@@ -1,175 +1,158 @@
 ---
 title: "CLI Commands"
-description: "Complete reference for all Vectis CLI commands: preflight, install, status, health, config, domain, mailbox, logs, update, and backup."
+description: "Vectis CLI command reference: preflight, install, status, config, domain, mailbox, admin, logs, update, verify, and backup, with flags and exit codes."
 ---
 
-This page documents every `vectis` CLI command, its flags, input/output, and usage examples.
+This page explains the `vectis` commands that you need to run a server, with their flags, example output, and exit codes. The [command summary](#command-summary) lists all commands. To see the flags of a command in the version you have, add `--help`.
+
+Run the commands with `sudo`: most of them read `/etc/vectis/secrets.yaml`, which only root can read. For flags that commands share, such as `--json`, see [Global flags](/cli/#global-flags).
 
 ## Installation commands
 
 ### vectis preflight
 
-Runs pre-flight checks without making any changes to the system. Validates OS, hardware, network, DNS, ports, and Docker availability.
+Checks the server without changing anything: operating system, CPU, RAM, free disk space, ports, outbound port 25, and Docker.
 
-On a server that already has an `/etc/vectis/secrets.yaml` (a reinstall, or a box set up by hand), it also checks that file for development and example credentials, the `vectis_dev_*` and `CHANGE_ME*` values that are public in the repository. A match fails the check and lists the field names to replace; values are never printed. There is one exception: `api.admin_password` set to exactly `CHANGE_ME_admin_password` is allowed, because the installer leaves that marker in place so `vectis admin init` can generate the admin password. A fresh server has no `secrets.yaml` yet and passes. Run it as root so the file can be read.
+It also checks `/etc/vectis/secrets.yaml` for development and example credentials, the `vectis_dev_*` and `CHANGE_ME*` values that are public in the repository. A match fails the check and lists the field names to replace; values are never printed. There is one exception: `api.admin_password` set to exactly `CHANGE_ME_admin_password` is allowed, because the installer leaves that marker in place so `vectis admin init` can generate the admin password. If there is no `secrets.yaml` yet, the check passes.
 
 ```bash
-vectis preflight
+sudo vectis preflight
 ```
 
-**Flags:**
-
-| Flag | Description |
-|------|-------------|
-| `--config PATH` | Validate a pre-written `config.yaml` alongside system checks. |
+`✓` means passed, `!` is a warning, and `✗` is a problem to fix before you install.
 
 **Example output (success):**
 
 ```
 Vectis Pre-Flight Check
 =======================
-OS:          Ubuntu 24.04 LTS          PASS
-CPU:         4 vCPU                    PASS
-RAM:         8 GB                      PASS
-Disk:        80 GB (72 GB free)        PASS
-IPv4:        203.0.113.10              PASS
-IPv6:        2001:db8::1               PASS
-Hostname:    mail.example.com          PASS
-DNS A:       203.0.113.10 -> matches   PASS
-DNS AAAA:    2001:db8::1 -> matches    PASS
-Port 25:     available                 PASS
-Port 80:     available                 PASS
-Port 443:    available                 PASS
-Port 587:    available                 PASS
-Port 993:    available                 PASS
-SMTP out:    port 25 reachable         PASS
-Docker:      not installed (will install) PASS
-Secrets:     none yet (fresh install)  PASS
+OS:            Ubuntu 24.04.5 LTS           ✓
+CPU:           4 vCPU                       ✓
+RAM:           7.8 GB                       ✓
+Disk:          72 GB free                   ✓
+Port 25:       available                    ✓
+Port 80:       available                    ✓
+Port 443:      available                    ✓
+Port 465:      available                    ✓
+Port 587:      available                    ✓
+Port 993:      available                    ✓
+Port 995:      available                    ✓
+SMTP out:      port 25 reachable            ✓
+Docker:        Docker version 29.9.2, build a82e528 ✓
+Secrets:       no known defaults            ✓
 
 Ready to install Vectis.
 Run: vectis install
 ```
 
-**Example output (failure):**
+**Example output (failure, only the lines with a message):**
 
 ```
-Vectis Pre-Flight Check
-=======================
-OS:          Ubuntu 24.04 LTS          PASS
-CPU:         1 vCPU                    FAIL  Minimum 2 vCPU required
-RAM:         2 GB                      FAIL  Minimum 4 GB recommended (2 GB without ClamAV)
-Port 80:     in use by apache2         FAIL  Stop apache2: sudo systemctl stop apache2 && sudo systemctl disable apache2
-SMTP out:    port 25 blocked           FAIL  Connection timed out. Usually the provider blocks it (or check this server's firewall): https://vectismail.com/guides/port-25-blocked/
+CPU:           1 vCPU                       ! Minimum 2 vCPU recommended
+RAM:           1.9 GB                       ! 4 GB recommended (2 GB minimum without ClamAV)
+Port 80:       in use                       ✗ Stop the process using port 80
+SMTP out:      port 25 blocked              ! Connection timed out. Usually the provider blocks it (or check this server's firewall): https://vectismail.com/guides/port-25-blocked/
 
-2 checks failed, 2 warnings. Fix the above issues before installing.
+1 check(s) failed. Fix the above issues before installing.
 ```
 
-**Exit codes:** `0` = all checks pass, `1` = one or more checks failed.
+**Exit codes:** `0` = no check failed (warnings allowed), `1` = one or more checks failed.
 
 ---
 
 ### vectis install
 
-Performs full installation on a fresh server.
+Installs Vectis on a server that the [installer script](/getting-started/installation/#download) has prepared: Docker is installed, and `config.yaml` and `secrets.yaml` are in `/etc/vectis/`. The command asks no questions. If the hostname or the email address is still a placeholder, it stops and says what to set.
 
 ```bash
-# Interactive (prompts for hostname, admin email, initial domain)
-vectis install
-
-# Unattended
-vectis install --config /path/to/config.yaml --secrets /path/to/secrets.yaml
+sudo vectis install
 ```
 
 **Flags:**
 
 | Flag | Description |
 |------|-------------|
-| `--config PATH` | Path to pre-written config.yaml. |
-| `--secrets PATH` | Path to pre-written secrets.yaml. |
+| `--verbose` | Show the output of Docker and apt. Without it, you see that output only if a step fails. |
+| `--output DIR`, `-o DIR` | Folder for the generated service configuration (default: `/var/vectis/generated`). |
 
 **Example output:**
 
 ```
-Installing Vectis...
-
-[1/8] Installing Docker Engine + Compose... done
-[2/8] Configuring Docker (log rotation, IPv6)... done
-[3/8] Generating config.yaml... done
-[4/8] Generating secrets.yaml... done
-[5/8] Generating initial docker-compose.yml... done
-[6/8] Pulling container images... done (4m 12s)
-[7/8] Starting services... done
-[8/8] Running health checks... all services healthy
-
-============================================
-  Vectis is ready!
-
-  Admin URL:   https://mail.example.com/admin
-  Admin email: admin@example.com
-  Password:    Kj7#mP9$xR2q
-
-  IMPORTANT: Change this password immediately.
-
-  Next steps:
-  1. Log in to the admin panel
-  2. Add your DNS records (shown in Deliverability section)
-  3. Create your first mailbox
-============================================
+[1/12] Validating configuration... done
+[2/12] Checking secrets... done
+[3/12] Generating service configurations... done
+[4/12] Creating runtime directories... done
+[5/12] Writing docker-compose.yml... done
+[6/12] Pulling container images... done
+[7/12] Starting Postgres and waiting for it to become healthy... done
+[8/12] Running database migrations... done
+[9/12] Creating initial admin account... done
+[10/12] Starting remaining services... done
+[11/12] Configuring Fail2ban... done
+[12/12] Waiting for DNS to come up so TLS can issue... DNS resolved — triggered cert issuance
 ```
 
-**Exit codes:** `0` = install complete, `1` = install failed (includes cleanup instructions).
+At the end, it shows the admin URL, the admin's email address and password, and the DNS records to publish. Save the password: it is shown only once. The [installation guide](/getting-started/installation/#install) has an example.
+
+**Exit codes:** `0` = install complete, `1` = a step failed. The message says why.
 
 ## Status and health commands
 
 ### vectis status
 
-Shows the status of all Vectis services.
+Shows whether the mail services, the database, the cache, and the proxy are running. For the API and other services, use [`vectis health --service`](#vectis-health).
 
 ```bash
-vectis status
+sudo vectis status
 ```
 
 **Example output:**
 
 ```
 Vectis Status
-=============
-Service        Status     Uptime      CPU     Memory
------------------------------------------------------
-postfix        healthy    14d 3h      0.2%    48 MB
-dovecot        healthy    14d 3h      0.1%    92 MB
-rspamd         healthy    14d 3h      1.4%    312 MB
-clamav         healthy    14d 3h      0.0%    1.2 GB
-postgres       healthy    14d 3h      0.3%    156 MB
-valkey         healthy    14d 3h      0.1%    42 MB
-api            healthy    14d 3h      0.2%    38 MB
-traefik        healthy    14d 3h      0.1%    45 MB
-orchestrator   healthy    14d 3h      0.0%    28 MB
+═════════════
+Service          Status       Health           Uptime
+────────────────────────────────────────────────────────
+postfix          running      healthy          14d 3h
+dovecot          running      healthy          14d 3h
+rspamd           running      healthy          14d 3h
+postgres         running      healthy          36d 5h
+valkey           running      healthy          36d 5h
+traefik          running      healthy          36d 5h
 ```
 
-**Exit codes:** `0` = all services healthy, `1` = one or more unhealthy.
+**Exit codes:** `0` = all of these services are healthy, `1` = one or more aren't.
 
 ---
 
 ### vectis health
 
-Shows detailed health checks with response times.
+Shows the same services with their ports, and how often Docker has restarted them.
 
 ```bash
-# All services
-vectis health
+# The services from vectis status
+sudo vectis health
 
 # Single service
-vectis health --service postfix
+sudo vectis health --service api
 ```
 
 **Flags:**
 
 | Flag | Description |
 |------|-------------|
-| `--service NAME` | Show detailed health for a single service. |
+| `--service NAME` | Show only this service. Also works for `api`, `orchestrator`, `webmail`, and `clamav`. |
 
-**Exit codes:** `0` = all healthy, `1` = one or more unhealthy.
+**Example output:**
+
+```
+✓ postfix      status=running    health=healthy      uptime=14d 3h       restarts=0
+  ports: 25, 465, 587
+✓ dovecot      status=running    health=healthy      uptime=14d 3h       restarts=0
+  ports: 993, 995, 4190
+```
+
+**Exit codes:** `0` = all healthy, `1` = one or more aren't.
 
 ## Configuration commands
 
@@ -178,8 +161,8 @@ vectis health --service postfix
 Validates `config.yaml` and `secrets.yaml` without making any changes.
 
 ```bash
-vectis config validate
-vectis config validate --json
+sudo vectis config validate
+sudo vectis config validate --json
 ```
 
 **Example output, valid with a warning:**
@@ -205,36 +188,25 @@ Warnings never change the exit code. With `--json`, the result is `{"valid": …
 
 ### vectis config diff
 
-Shows pending configuration changes as a diff.
+Shows what `vectis config apply` would do, without changing anything: the generated files that differ, and the services to reload, restart, or recreate.
 
 ```bash
-vectis config diff
+sudo vectis config diff
 ```
 
-**Example output:**
+**Example output, after a domain was added on the command line:**
 
 ```
-Configuration changes detected:
-
-  postfix/main.cf:
-    - smtpd_tls_security_level = may
-    + smtpd_tls_security_level = encrypt
-
-  rspamd/local.d/actions.conf:
-    - reject = 15;
-    + reject = 12;
+1 file(s) changed:
+  [modified] rspamd/dkim_signing.conf
 
 Service actions required:
-  postfix:   reload
-  rspamd:    reload
-  dovecot:   no change
-  clamav:    no change
-  traefik:   no change
-
-Run 'vectis config apply' to apply these changes.
+  rspamd: reload (due to: rspamd/dkim_signing.conf)
 ```
 
-**Exit codes:** `0` = no changes, `1` = changes pending, `2` = validation error.
+If nothing would change, the output is `No configuration changes pending.`
+
+**Exit codes:** `0` = no changes, `1` = changes pending, or an error, `2` = validation errors.
 
 ---
 
@@ -243,14 +215,14 @@ Run 'vectis config apply' to apply these changes.
 Applies configuration changes: regenerates config files and triggers the appropriate service reloads or restarts.
 
 ```bash
-vectis config apply
+sudo vectis config apply
 ```
 
 **Flags:**
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run` | Equivalent to `vectis config diff`. |
+| `--dry-run` | Change nothing, only show what would change, like `vectis config diff`. |
 
 The API reads `config.yaml` only when it starts, and this command doesn't restart it. So after every change in `config.yaml`, once this command has succeeded, also run:
 
@@ -260,17 +232,20 @@ sudo docker restart vectis-api
 
 Until then, the dashboard and the API work with the old settings.
 
-**Exit codes:** `0` = applied successfully, `1` = partial failure, `2` = validation failed (no changes made).
+**Exit codes:** `0` = applied successfully, `1` = an error, or not every service could be reloaded, `2` = validation errors (no changes made).
 
 ## Domain management
 
 ### vectis domain add
 
-Adds a new domain.
+Adds a new domain and creates its DKIM key.
 
 ```bash
-vectis domain add --name example.com
+sudo vectis domain add --name example.com
+sudo vectis config apply
 ```
+
+The second command is needed for DKIM: until you run it, mail from the new domain isn't signed. If you add a domain in the dashboard or through the API, this happens automatically.
 
 **Flags:**
 
@@ -286,15 +261,15 @@ vectis domain add --name example.com
 Domain example.com created.
 
 Add this DNS TXT record for DKIM:
-  Name:  202604._domainkey.example.com
+  Name:  202612._domainkey.example.com
   Value: v=DKIM1; k=rsa; p=MIIBIjANBgkqh...
 
 Also ensure these DNS records exist:
-  SPF:   v=spf1 mx a ip4:203.0.113.10 -all
-  DMARC: v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com
-
-Check deliverability: vectis domain check example.com
+  SPF:   v=spf1 mx a -all
+  DMARC: v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; fo=1
 ```
+
+To receive mail, the domain also needs an MX record. See [DNS Setup](/getting-started/dns-setup/). Once the records are published, check them with [`vectis domain check`](#vectis-domain-check).
 
 ---
 
@@ -303,7 +278,7 @@ Check deliverability: vectis domain check example.com
 Removes a domain. Fails if mailboxes or aliases still exist (remove those first). Destructive, so it requires `--confirm`.
 
 ```bash
-vectis domain remove --name example.com --confirm
+sudo vectis domain remove --name example.com --confirm
 ```
 
 **Flags:**
@@ -322,9 +297,9 @@ After removal, run `vectis config apply` so DKIM and spam config no longer refer
 Lists all domains.
 
 ```bash
-vectis domain list
-vectis domain list --active-only
-vectis domain list --json
+sudo vectis domain list
+sudo vectis domain list --active-only
+sudo vectis domain list --json
 ```
 
 **Flags:**
@@ -332,7 +307,6 @@ vectis domain list --json
 | Flag | Description |
 |------|-------------|
 | `--active-only` | Show only active domains. |
-| `--json` | Output as JSON instead of a table. |
 
 ---
 
@@ -341,8 +315,22 @@ vectis domain list --json
 Runs deliverability checks (SPF, DKIM, DMARC, PTR, TLS) for a domain.
 
 ```bash
-vectis domain check example.com
+sudo vectis domain check example.com
 ```
+
+**Example output:**
+
+```
+Deliverability check for example.com
+
+  SPF    PASS  record present, hard fail (-all)
+  DKIM   PASS  published key matches local selector 202612
+  DMARC  PASS  policy p=quarantine
+  PTR    PASS  203.0.113.10 → mail.example.com (FCrDNS confirmed)
+  TLS    PASS  STARTTLS OK, cert valid 62d, matches mail.example.com
+```
+
+**Exit codes:** `0` = no check failed (warnings allowed), `1` = one or more checks failed, or an error, `2` = no domain given.
 
 ## Mailbox management
 
@@ -351,7 +339,7 @@ vectis domain check example.com
 Creates a new mailbox.
 
 ```bash
-vectis mailbox add --email alice@example.com --password 'a-long-passphrase' --display-name "Alice Johnson" --quota 2048
+sudo vectis mailbox add --email alice@example.com --password 'a-long-passphrase' --display-name "Alice Johnson" --quota 2048
 ```
 
 **Flags:**
@@ -370,7 +358,7 @@ vectis mailbox add --email alice@example.com --password 'a-long-passphrase' --di
 Deletes a mailbox by email address. Destructive, so it requires `--confirm`. Only the mailbox metadata is removed; the on-disk maildir is owned by Dovecot and left untouched.
 
 ```bash
-vectis mailbox remove --email alice@example.com --confirm
+sudo vectis mailbox remove --email alice@example.com --confirm
 ```
 
 **Flags:**
@@ -387,9 +375,9 @@ vectis mailbox remove --email alice@example.com --confirm
 Lists mailboxes. Without a flag it lists every mailbox across all domains; pass `--domain` to scope to one domain.
 
 ```bash
-vectis mailbox list
-vectis mailbox list --domain example.com
-vectis mailbox list --domain example.com --json
+sudo vectis mailbox list
+sudo vectis mailbox list --domain example.com
+sudo vectis mailbox list --domain example.com --json
 ```
 
 **Flags:**
@@ -397,7 +385,6 @@ vectis mailbox list --domain example.com --json
 | Flag | Description |
 |------|-------------|
 | `--domain NAME` | Only list mailboxes for this domain (default: all domains). |
-| `--json` | Output as JSON instead of a table. |
 
 ---
 
@@ -406,7 +393,7 @@ vectis mailbox list --domain example.com --json
 Stops a mailbox from sending, over SMTP and through the API. It still receives mail.
 
 ```bash
-vectis mailbox suspend-send --email alice@example.com --reason "password leaked"
+sudo vectis mailbox suspend-send --email alice@example.com --reason "password leaked"
 ```
 
 **Flags:**
@@ -423,7 +410,7 @@ vectis mailbox suspend-send --email alice@example.com --reason "password leaked"
 Lets a suspended mailbox send again. From v0.1.71, this also starts its count for the [hourly sending limit](/api/sending/#sending-limits) again.
 
 ```bash
-vectis mailbox resume-send --email alice@example.com
+sudo vectis mailbox resume-send --email alice@example.com
 ```
 
 **Flags:**
@@ -459,63 +446,58 @@ Without an email address, the command uses `admin_email` from `secrets.yaml`.
 
 ### vectis logs
 
-Streams logs from a specific service.
+Shows the logs of one service.
 
 ```bash
-vectis logs postfix
-vectis logs dovecot --tail 100
-vectis logs rspamd --since "2026-04-04T00:00:00Z" --follow
+sudo vectis logs postfix
+sudo vectis logs dovecot --tail 500
+sudo vectis logs rspamd --since 1h --follow
 ```
 
-**Arguments:** Service name (required). Valid services: `postfix`, `dovecot`, `rspamd`, `clamav`, `postgres`, `valkey`, `api`, `traefik`, `orchestrator`.
+**Arguments:** Service name (required). Valid services: `postfix`, `dovecot`, `rspamd`, `clamav`, `postgres`, `valkey`, `api`, `traefik`. For the others, use Docker, for example `sudo docker logs vectis-orchestrator --tail 100`.
 
 **Flags:**
 
 | Flag | Description |
 |------|-------------|
-| `--tail N` | Show last N lines. |
-| `--since TIMESTAMP` | Show logs since this time. |
-| `--until TIMESTAMP` | Show logs until this time. |
-| `--follow` | Stream new log lines (like `tail -f`). |
+| `--tail N` | Number of lines to show (default: 100). |
+| `--since TIME` | Show logs since this time: a date such as `2026-04-04`, or a period such as `1h` or `30m`. |
+| `--follow`, `-f` | Stream new log lines (like `tail -f`). |
+
+**Exit codes:** `0` = success, `1` = the logs couldn't be read, `2` = unknown service.
 
 ## Update commands
 
 ### vectis update plan
 
-Checks for available updates and generates an update plan.
+Checks for available updates and generates an update plan. It changes nothing.
 
 ```bash
 sudo vectis update plan
 ```
 
-**Example output:**
+**Example output (shortened):**
 
 ```
 Update plan generated:
+  Release channel target: v0.1.70
 
   Container changes:
-    postfix:   1.2.0 -> 1.3.0
-    rspamd:    3.8.0 -> 3.9.0
-    api:       0.4.0 -> 0.5.0
-
-  Database migrations:
-    042_add_quota_tracking (non-destructive)
-    043_add_audit_log_indexes (non-destructive)
-
-  Config changes:
-    postfix/main.cf will be regenerated
-
-  No destructive operations.
+    api:         update  ghcr.io/veltara-works/vectis-api:v0.1.69@sha256:460cbd64... -> ghcr.io/veltara-works/vectis-api:v0.1.70@sha256:e68c4dab...
+    postfix:     update  ghcr.io/veltara-works/vectis-postfix:v0.1.69@sha256:fdc68343... -> ghcr.io/veltara-works/vectis-postfix:v0.1.70@sha256:5628cf58...
+    ...
 
   Run 'vectis update apply' to execute this plan.
   Plan expires if system state changes before apply.
 ```
 
+If the update changes the database, the plan also has a line such as `Database migrations: 1 pending`. If there is nothing to update, the output is `No updates available.`
+
 ---
 
 ### vectis update apply
 
-Executes the stored update plan. Takes a database snapshot before applying.
+Executes the stored update plan. Takes a database snapshot before applying. If the update fails, it goes back to the previous version by itself.
 
 ```bash
 sudo vectis update plan
@@ -524,19 +506,25 @@ sudo vectis update apply
 
 Without a plan, `vectis update apply` stops with an error and changes nothing.
 
-**Exit codes:** `0` = success, `1` = failed but rollback succeeded, `2` = failed and rollback also failed (manual intervention required).
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--force` | Make the plan and apply it in one step. |
+
+**Exit codes:** `0` = success, `1` = not updated: an error, or the update failed and was rolled back, `2` = failed and rollback also failed (manual intervention required), `3` = the containers are updated, but the new `vectis` command failed its signature check and wasn't installed (treat it as a security alert).
 
 ---
 
 ### vectis update rollback
 
-Rolls back the last update to the previous snapshot.
+Rolls back the last update: restores the database snapshot and the previous containers. Changes made since the update, such as new mailboxes or passwords, are lost.
 
 ```bash
-vectis update rollback
+sudo vectis update rollback
 ```
 
-**Exit codes:** `0` = rollback successful, `1` = rollback failed (critical).
+**Exit codes:** `0` = rollback successful, `1` = rollback failed (critical), or there is nothing to roll back to.
 
 ---
 
@@ -549,6 +537,8 @@ sudo vectis update self
 ```
 
 Run it after an update from the dashboard, because that updates the containers but not the `vectis` command. Until then, [`vectis verify`](#vectis-verify) reports a mismatch, although nothing is wrong. `vectis update apply` updates both.
+
+**Exit codes:** `0` = success, `1` = failed, `3` = the new `vectis` command failed its signature check, and nothing was changed (treat it as a security alert).
 
 ## Verification commands
 
@@ -592,6 +582,8 @@ The result of the most recent run is also shown to super admins on the admin das
 | `--json` | Print the report as JSON. |
 | `--alert-to ADDRESS` | Email this address on a failure, and once when the server matches again. |
 | `--alert-from ADDRESS` | Sender for alert emails. Required with `--alert-to`; use an address your mail domain is allowed to send as. |
+| `--scheduled` | For the timer: check only if a check is due. |
+| `--state-file PATH` | File for the last result (default: `/var/lib/vectis/verify/last.json`). |
 
 **Exit codes:** `0` = everything matches, `1` = something does **not** match what was published (treat it as a security alert), `2` = unverifiable, e.g. no network or a development build. An exit code of `2` is never a sign of tampering.
 
@@ -646,30 +638,32 @@ To change other settings, such as `maxretry`, put them in `jail.local` under `[v
 
 ### vectis backup create
 
-Creates a full backup archive containing the database dump, mail data, configuration, and DKIM keys.
+Creates a full backup archive containing the database dump, mail data, configuration, and DKIM keys. It doesn't contain `secrets.yaml`.
+
+> **Keep a copy of `/etc/vectis/secrets.yaml` outside of the server**, for example in your password manager. The archive is encrypted with `api.backup_encryption_key` from that file. If you lose the key, you can't restore any backup.
 
 ```bash
-vectis backup create
-vectis backup create --output /path/to/backup.tar.gz
+sudo vectis backup create
+sudo vectis backup create --output /path/to/backup.tar.gz.enc
 ```
 
 **Flags:**
 
 | Flag | Description |
 |------|-------------|
-| `--output PATH` | Custom backup path. Default: `/var/vectis/backups/vectis-YYYYMMDD-HHMMSS.tar.gz`. |
+| `--output PATH` | Custom backup path. Default: `/var/vectis/backups/vectis-YYYYMMDD-HHMMSS.tar.gz.enc`. |
 
 **Example output:**
 
 ```
-Creating backup...
-  [1/4] Database dump... done (12 MB)
-  [2/4] Mail data... done (2.3 GB, 4,812 files)
-  [3/4] Configuration... done
-  [4/4] DKIM keys... done
+Creating full backup (via the vectis-api container)...
 
-Backup saved: /var/vectis/backups/vectis-20260404-120000.tar.gz (2.4 GB)
+Backup saved: /var/vectis/backups/vectis-20261228-120000.tar.gz.enc (2.6 GB)
 ```
+
+If the API container isn't running, the archive contains no mail. The command then warns you with `PARTIAL backup`.
+
+**Exit codes:** `0` = backup saved, `1` = backup failed.
 
 ---
 
@@ -678,7 +672,16 @@ Backup saved: /var/vectis/backups/vectis-20260404-120000.tar.gz (2.4 GB)
 Lists available backup archives.
 
 ```bash
-vectis backup list
+sudo vectis backup list
+```
+
+**Example output:**
+
+```
+Name                                          Size         Created
+─────────────────────────────────────────────────────────────────────
+vectis-20261228-120000.tar.gz.enc             2.6 GB       2026-12-28 12:03:08
+vectis-20261227-120000.tar.gz.enc             2.6 GB       2026-12-27 12:03:13
 ```
 
 ---
@@ -687,8 +690,10 @@ vectis backup list
 
 Restores from a backup archive. This is a destructive operation that stops all services, replaces all data, and restarts.
 
+To restore on a new server, put your copy of the old server's `secrets.yaml` into `/etc/vectis/` before you run `vectis install` there. The archive can only be opened with the key in that file.
+
 ```bash
-vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confirm
+sudo vectis backup restore /var/vectis/backups/vectis-20261228-120000.tar.gz.enc --confirm
 ```
 
 **Flags:**
@@ -697,7 +702,7 @@ vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confir
 |------|-------------|
 | `--confirm` | Required to proceed. Prevents accidental restores. |
 
-**Exit codes:** `0` = restore complete, `1` = restore failed.
+**Exit codes:** `0` = restore complete, `1` = restore failed, `2` = `--confirm` is missing.
 
 ## Command summary
 
@@ -705,7 +710,7 @@ vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confir
 |---------|-------------|
 | `vectis preflight` | Run pre-flight system checks. |
 | `vectis install` | Install Vectis on a fresh server. |
-| `vectis serve` | Start the API server. |
+| `vectis serve` | Start the API server. The API container runs it. |
 | `vectis status` | Show service status. |
 | `vectis health` | Show detailed health checks. |
 | `vectis config validate` | Validate configuration files. |
@@ -732,6 +737,23 @@ vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confir
 | `vectis backup create` | Create a backup. |
 | `vectis backup list` | List backups. |
 | `vectis backup restore` | Restore from a backup. |
+| `vectis version` | Show the installed version. |
+
+These commands aren't explained above. Add `--help` to see their flags:
+
+| Command | Description |
+|---------|-------------|
+| `vectis mailbox import` | Copy the mail of an account on another IMAP server into a mailbox. |
+| `vectis mailbox import-status` | Show the imports of a mailbox. |
+| `vectis mailbox import-cancel` | Cancel an import. |
+| `vectis dsar export` | Export a person's data for an access request (Enterprise). |
+| `vectis dsar erase` | Erase a person's data (Enterprise). |
+| `vectis dsar erasures` | List the erasures so far (Enterprise). |
+| `vectis saml init-sp` | Create the key pair for SAML sign-in (Enterprise). |
+| `vectis license verify` | Check the license token of this server. |
+| `vectis migrate status` | Show the version of the database schema. |
+
+The installation, the containers, and development use some more commands, which you don't need to run yourself: `vectis admin init`, `vectis config generate`, `vectis migrate up`, `vectis tls extract-traefik`, `vectis tls generate-internal`, `vectis tls self-signed`, and `vectis tls status`. To see when the certificate of your mail server expires, use [`vectis domain check`](#vectis-domain-check).
 
 ## Related
 

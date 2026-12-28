@@ -11,10 +11,10 @@ Before diving into specific issues, check the overall state of your server:
 
 ```bash
 # Quick status of all services
-vectis status
+sudo vectis status
 
 # Detailed health checks
-vectis health
+sudo vectis health
 
 # Docker-level container status
 docker compose ps
@@ -24,8 +24,8 @@ A healthy server shows all services as `healthy` with reasonable uptime. If a se
 
 ```bash
 # Vectis CLI (recommended)
-vectis logs postfix --tail 100
-vectis logs dovecot --tail 100
+sudo vectis logs postfix --tail 100
+sudo vectis logs dovecot --tail 100
 
 # Docker logs (alternative)
 docker logs vectis-postfix --tail 100
@@ -43,7 +43,7 @@ docker logs vectis-dovecot --tail 100
 docker exec vectis-postfix mailq
 
 # Or via the Vectis CLI
-vectis logs postfix --tail 200
+sudo vectis logs postfix --tail 200
 ```
 
 If the queue contains messages, look at the reason for each deferred message. Common reasons:
@@ -72,7 +72,7 @@ If the connection times out, outbound port 25 is blocked: this is the single mos
 ### Step 3: Check DNS authentication
 
 ```bash
-vectis domain check example.com
+sudo vectis domain check example.com
 ```
 
 If SPF, DKIM, or DMARC are failing, see the [DKIM, SPF & DMARC guide](/guides/dkim-spf-dmarc/).
@@ -117,7 +117,7 @@ If the connection is refused, check:
 ### Step 3: Check Postfix is accepting mail for the domain
 
 ```bash
-vectis logs postfix --tail 200
+sudo vectis logs postfix --tail 200
 ```
 
 Look for `NOQUEUE: reject` lines. Common causes:
@@ -226,7 +226,7 @@ The certificate's Common Name (CN) or Subject Alternative Name (SAN) must match 
 
 ```bash
 # Check Dovecot auth logs
-vectis logs dovecot --tail 100
+sudo vectis logs dovecot --tail 100
 ```
 
 **Common causes**:
@@ -243,7 +243,7 @@ vectis logs dovecot --tail 100
 
 ```bash
 # Check API logs for auth errors
-vectis logs api --tail 100
+sudo vectis logs api --tail 100
 ```
 
 If you have forgotten the admin password, reset it on the server:
@@ -346,7 +346,7 @@ Use this carefully -- deleting queued messages means those emails will never be 
 docker compose ps | grep dovecot
 
 # Check Dovecot logs
-vectis logs dovecot --tail 100
+sudo vectis logs dovecot --tail 100
 
 # Test the port locally
 docker exec vectis-dovecot ss -tlnp | grep 993
@@ -394,7 +394,7 @@ clamav:
 Then apply:
 
 ```bash
-vectis config apply
+sudo vectis config apply
 ```
 
 ## Docker container crashes
@@ -450,16 +450,16 @@ If you need to file a support request or investigate a complex issue, collect th
 
 ```bash
 # System info
-vectis status --json > /tmp/vectis-status.json
+sudo vectis status --json > /tmp/vectis-status.json
 
 # All service logs (last 500 lines each)
-vectis logs postfix --tail 500 > /tmp/postfix.log 2>&1
-vectis logs dovecot --tail 500 > /tmp/dovecot.log 2>&1
-vectis logs rspamd --tail 500 > /tmp/rspamd.log 2>&1
-vectis logs api --tail 500 > /tmp/api.log 2>&1
+sudo vectis logs postfix --tail 500 > /tmp/postfix.log 2>&1
+sudo vectis logs dovecot --tail 500 > /tmp/dovecot.log 2>&1
+sudo vectis logs rspamd --tail 500 > /tmp/rspamd.log 2>&1
+sudo vectis logs api --tail 500 > /tmp/api.log 2>&1
 
 # DNS check
-vectis domain check example.com --json > /tmp/dns-check.json 2>&1
+sudo vectis domain check example.com --json > /tmp/dns-check.json 2>&1
 
 # Docker stats snapshot
 docker stats --no-stream > /tmp/docker-stats.txt

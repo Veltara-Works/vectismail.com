@@ -146,7 +146,7 @@ dig TXT _dmarc.example.com +short
 # Expected: "v=DMARC1; p=quarantine; ..."
 
 # Full Vectis deliverability check
-vectis domain check example.com
+sudo vectis domain check example.com
 ```
 
 ### How to tell if a record is proxied

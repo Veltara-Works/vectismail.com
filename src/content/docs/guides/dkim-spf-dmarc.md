@@ -119,7 +119,7 @@ dig TXT example.com +short
 nslookup -type=TXT example.com
 
 # Using the Vectis CLI
-vectis domain check example.com
+sudo vectis domain check example.com
 ```
 
 ## DKIM (DomainKeys Identified Mail)
@@ -311,7 +311,7 @@ Vectis has a built-in checker that validates every record at once:
 
 ```bash
 # CLI
-vectis domain check example.com
+sudo vectis domain check example.com
 
 # API
 curl https://mail.example.com/api/v1/domains/DOMAIN_ID/deliverability \

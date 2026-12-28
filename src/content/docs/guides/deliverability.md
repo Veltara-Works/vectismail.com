@@ -73,7 +73,7 @@ dig -x 203.0.113.10 +short
 
 ### SPF for the server's own hostname
 
-Your server also sends email of its own: password resets, and backup and certificate alerts. These come from `noreply@` your mail hostname (`noreply@mail.example.com`), not from one of your hosted domains, and the SPF record for `example.com` doesn't cover `mail.example.com`. Without a record of its own, other providers may reject those emails or send them to spam, and you may not find out until you need a password reset.
+Your server also sends email of its own: password resets, and alerts, for example when a backup fails. These come from `noreply@` your mail hostname (`noreply@mail.example.com`), not from one of your hosted domains, and the SPF record for `example.com` doesn't cover `mail.example.com`. Without a record of its own, other providers may reject those emails or send them to spam, and you may not find out until you need a password reset.
 
 Publish one SPF record on the hostname:
 
@@ -92,7 +92,7 @@ For a detailed walkthrough, see [DKIM, SPF & DMARC configuration](/guides/dkim-s
 Run a complete check from the CLI or API:
 
 ```bash
-vectis domain check example.com
+sudo vectis domain check example.com
 ```
 
 This validates SPF, DKIM, DMARC, PTR, MX records, and TLS configuration in a single command. The dashboard shows persistent green/yellow/red status indicators for each domain.
