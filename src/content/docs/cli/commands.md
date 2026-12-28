@@ -701,11 +701,11 @@ The second command tells the mail filter about the restored domains. Until you r
 
 ```bash
 sudo docker stop vectis-postfix vectis-dovecot
-sudo sh -c 'cp -a /var/vectis/mail/. "$(docker volume inspect -f "{{.Mountpoint}}" vectis_mail-data)/"'
+sudo sh -c 'cp -an /var/vectis/mail/. "$(docker volume inspect -f "{{.Mountpoint}}" vectis_mail-data)/"'
 sudo docker start vectis-dovecot vectis-postfix
 ```
 
-Mail that is already in the mailboxes stays there. On the same server, a message that was read, moved or deleted since the backup appears again. Once you have checked the mailboxes, you can delete `/var/vectis/mail`; nothing uses that folder.
+This only adds what is missing. Mail and mail filters that are already there stay as they are, and `cp` may warn that `-n` is non-portable, which you can ignore. On the same server, a message that was read, moved or deleted since the backup appears again. Once you have checked the mailboxes, you can delete `/var/vectis/mail`; nothing uses that folder.
 
 > **Don't use the Restore button on the Backups page of the dashboard.** It replaces the mail with that of the backup, so messages that arrived since then are lost, and it doesn't restore domains, mailboxes, or settings. Use the command above instead.
 
