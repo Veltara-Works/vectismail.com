@@ -420,7 +420,7 @@ docker logs vectis-postfix --tail 200
 | Dovecot | Missing TLS certificate | Ensure Traefik has issued the cert and the cert-extractor has mirrored it |
 | Rspamd | Invalid custom Lua or `local.d` config | Check `docker logs vectis-rspamd`, then `docker exec vectis-rspamd rspamadm configtest` |
 | ClamAV | Out of memory during signature update | Increase memory limits or disable ClamAV |
-| Postgres | Corrupted data files | Restore from backup: `vectis backup restore` |
+| Postgres | Corrupted data files | [Restore a backup](/cli/commands/#vectis-backup-restore) |
 
 ### Restarting a single service
 

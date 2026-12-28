@@ -224,7 +224,7 @@ const dateModified = '2026-11-01'
 			swap; if a release misbehaves, recovery is whatever you manage by hand, under pressure.
 			Vectis Mail runs every change through a 6-phase orchestrator — snapshot → migrate → pull
 			→ deploy → health-check → complete — and <strong>any failure automatically rolls back to
-			the snapshot</strong>. The Plan/Apply view shows you the diff before you run it. The
+			the previous version</strong>. The Plan/Apply view shows you the diff before you run it. The
 			difference isn't a feature on a checklist; it's whether a bad release is a non-event or a
 			very bad night.
 		</p>

@@ -512,13 +512,17 @@ Without a plan, `vectis update apply` stops with an error and changes nothing.
 
 ### vectis update rollback
 
-Rolls back the last update: restores the database snapshot and the previous containers. Changes made since the update, such as new mailboxes or passwords, are lost.
+Rolls back the last update: the server runs the previous version again, with the configuration from before the update.
 
 ```bash
 sudo vectis update rollback
 ```
 
-**Exit codes:** `0` = rollback successful, `1` = rollback failed (critical), or there is nothing to roll back to.
+**Known problems in v0.1.71 and earlier:**
+
+- The command prints `CRITICAL: Rollback failed` and ends with exit code `1` even if the rollback works. The history on the Updates page of the dashboard shows how it really went.
+- It does nothing if you have made a new plan since the update, on the command line or in the dashboard.
+- The database isn't put back, also when a failed update is rolled back by itself. That only matters if the update changed the structure of the database: the dashboard and the API then don't start, while mail keeps running. To get out of this, run `sudo vectis update plan` and `sudo vectis update apply`, which brings the new version back.
 
 ---
 
@@ -701,7 +705,7 @@ sudo sh -c 'cp -a /var/vectis/mail/. "$(docker volume inspect -f "{{.Mountpoint}
 sudo docker start vectis-dovecot vectis-postfix
 ```
 
-Mail that is already in the mailboxes stays there. Once you have checked them, you can delete `/var/vectis/mail`; nothing uses that folder.
+Mail that is already in the mailboxes stays there. On the same server, a message that was read, moved or deleted since the backup appears again. Once you have checked the mailboxes, you can delete `/var/vectis/mail`; nothing uses that folder.
 
 > **Don't use the Restore button on the Backups page of the dashboard.** It replaces the mail with that of the backup, so messages that arrived since then are lost, and it doesn't restore domains, mailboxes, or settings. Use the command above instead.
 

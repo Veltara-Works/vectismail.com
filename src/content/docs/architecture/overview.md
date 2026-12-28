@@ -221,7 +221,7 @@ Postfix and Dovecot never need write access. If either container is compromised,
 - Foreign keys on domain deletion use `RESTRICT` (prevents accidental cascade).
 - Foreign keys on admin deletion use `SET NULL` (preserves audit history) or `CASCADE` (sessions).
 - Passwords use Argon2id (memory=64 MB, iterations=3, parallelism=4).
-- Forward-only migrations via golang-migrate. Rollback is snapshot-based (`pg_dump` before apply, `psql` to restore).
+- Forward-only migrations via golang-migrate, with a `pg_dump` snapshot before each update.
 
 ## Security model
 
@@ -257,7 +257,7 @@ The four-network design ensures that a compromise of one service limits the blas
 ### Update safety
 
 - The orchestrator takes a `pg_dump` snapshot before every update.
-- Health checks run after every update. If any service fails, automatic rollback restores the snapshot and reverts container images.
+- Health checks run after every update. If any service fails, an automatic rollback brings back the previous container images and configuration.
 - Advisory locks (`pg_advisory_lock(1)`) prevent concurrent update operations.
 - The orchestrator state machine enforces a strict sequence: plan, snapshot, migrate, pull, restart, health check.
 
