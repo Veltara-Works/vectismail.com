@@ -545,7 +545,9 @@ The database stays as it is, unless the update changed its structure. Then the p
 sudo vectis update rollback --restore-database
 ```
 
-The mail stays in any case. An update that fails is rolled back by itself, with the database if necessary.
+The mail stays in any case.
+
+An update that fails is rolled back by itself, with the database if necessary. If that doesn't work either, remove the cause, for example a full disk, and run `sudo vectis update rollback`.
 
 **Flags:**
 
@@ -558,7 +560,7 @@ The mail stays in any case. An update that fails is rolled back by itself, with 
 **Before v0.1.72:**
 
 - The command prints `CRITICAL: Rollback failed` and ends with exit code `1` even if the rollback works. The history on the Updates page of the dashboard shows how it really went.
-- It does nothing if you have made a new plan since the update, on the command line or in the dashboard.
+- It does nothing if you have made a new plan since the update, on the command line or in the dashboard, or if the update failed and couldn't be rolled back by itself.
 - The database isn't put back, also when a failed update is rolled back by itself. That only matters if the update changed the structure of the database: the dashboard and the API then don't start, while mail keeps running. To get out of this, run `sudo vectis update plan` and `sudo vectis update apply`, which brings the new version back.
 
 ---
@@ -737,7 +739,7 @@ To restore on a new server, put your copy of the old server's `secrets.yaml` int
 
 If the backup comes from an older version of Vectis, the server runs that version afterwards, and the command says so. To get the current version, run `sudo vectis update plan` and `sudo vectis update apply`.
 
-If something goes wrong, the database is either completely restored or as it was, and the services start again. You can run the command again.
+If something goes wrong, the database is either completely restored or as it was, and the services start again. The command says what is restored already. Run it again to finish the job, also after a power cut.
 
 **Flags:**
 
