@@ -506,12 +506,6 @@ sudo vectis update apply
 
 Without a plan, `vectis update apply` stops with an error and changes nothing.
 
-**Flags:**
-
-| Flag | Description |
-|------|-------------|
-| `--force` | Make the plan and apply it in one step. |
-
 **Exit codes:** `0` = success, `1` = not updated: an error, or the update failed and was rolled back, `2` = failed and rollback also failed (manual intervention required), `3` = the containers are updated, but the new `vectis` command failed its signature check and wasn't installed (treat it as a security alert).
 
 ---
