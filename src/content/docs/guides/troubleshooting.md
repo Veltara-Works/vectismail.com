@@ -192,7 +192,7 @@ docker exec vectis-postfix ls -la /etc/ssl/mail/
 - Port 80 is not reachable (required for the HTTP-01 challenge)
 - The hostname's A record is wrong, or Let's Encrypt rate-limited the account
 
-**Solution**: Confirm port 80 is open and your hostname resolves to this server, then check the Traefik logs for the specific ACME error. The extractor writes a short-lived self-signed placeholder so mail services still start while issuance is pending. (On a custom certificate, supply valid PEM files and run `vectis config apply`.)
+**Solution**: Confirm port 80 is open and your hostname resolves to this server, then check the Traefik logs for the specific ACME error. The extractor writes a short-lived self-signed placeholder so mail services still start while issuance is pending.
 
 ### Certificate expired
 
