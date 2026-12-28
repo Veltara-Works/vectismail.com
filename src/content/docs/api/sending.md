@@ -238,7 +238,7 @@ Vectis limits how much can be sent, to protect your server's reputation. Every r
 | 1,000 recipients per domain per hour, counting all senders of the domain | A sender without a mailbox, such as `noreply@` | Messages are refused with `RATE_LIMIT_EXCEEDED` until the next full hour. |
 | The day's [IP warmup](/guides/ip-warmup/) limit | Recipients outside your server, while warmup is active | Messages are refused with `WARMUP_LIMIT`. The `Retry-After` header gives the seconds until the limit resets. |
 
-Over SMTP, a single message to more than 500 recipients is refused without suspending the mailbox. Split it into smaller ones and spread them over several hours.
+Over SMTP, a single message to more than 500 recipients is refused with a permanent error (`554`), without suspending the mailbox. Split it into smaller ones and spread them over several hours.
 
 A sudden increase in sending is recorded for the admins, but doesn't block anything.
 
@@ -264,7 +264,7 @@ curl -X POST https://mail.example.com/api/v1/abuse/mailboxes/0192abc0-.../unsusp
   -H "Authorization: Bearer vectis_abc123..."
 ```
 
-**Resume Sending** in the dashboard also starts the hourly count again, and `count_reset` in the response is `true`. With an API key, the count stays as it is (`false`): a mailbox that is over the limit is suspended again by its next message until the next full hour.
+**Resume Sending** in the dashboard also starts the hourly count again, and `count_reset` in the response is `true`. So does [`vectis mailbox resume-send`](/cli/commands/#vectis-mailbox-resume-send) on the server. With an API key, the count stays as it is (`false`): a mailbox that is over the limit is suspended again by its next message until the next full hour.
 
 ## Webhook events
 

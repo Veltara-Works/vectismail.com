@@ -351,7 +351,7 @@ vectis domain check example.com
 Creates a new mailbox.
 
 ```bash
-vectis mailbox add --email alice@example.com --display-name "Alice Johnson" --quota 2048
+vectis mailbox add --email alice@example.com --password 'a-long-passphrase' --display-name "Alice Johnson" --quota 2048
 ```
 
 **Flags:**
@@ -359,7 +359,7 @@ vectis mailbox add --email alice@example.com --display-name "Alice Johnson" --qu
 | Flag | Description |
 |------|-------------|
 | `--email ADDRESS` | Full email address (required). |
-| `--password PASS` | Password, 8 to 128 characters. If omitted, you are prompted securely. |
+| `--password PASS` | Password, 8 to 128 characters (required). A shorter or longer one is refused with exit code `2`. |
 | `--display-name NAME` | Full name of the mailbox owner. |
 | `--quota MB` | Quota in megabytes (default 1024). |
 
@@ -399,11 +399,44 @@ vectis mailbox list --domain example.com --json
 | `--domain NAME` | Only list mailboxes for this domain (default: all domains). |
 | `--json` | Output as JSON instead of a table. |
 
+---
+
+### vectis mailbox suspend-send
+
+Stops a mailbox from sending, over SMTP and through the API. It still receives mail.
+
+```bash
+vectis mailbox suspend-send --email alice@example.com --reason "password leaked"
+```
+
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--email ADDRESS` | Mailbox to suspend (required). |
+| `--reason TEXT` | Reason for the abuse log. |
+
+---
+
+### vectis mailbox resume-send
+
+Lets a suspended mailbox send again. From v0.1.71, this also starts its count for the [hourly sending limit](/api/sending/#sending-limits) again.
+
+```bash
+vectis mailbox resume-send --email alice@example.com
+```
+
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--email ADDRESS` | Mailbox that may send again (required). |
+
 ## Admin commands
 
 ### vectis admin reset-password
 
-Sets a new random password for an admin and prints it once. The admin is signed out everywhere, but API keys keep working.
+Sets a new random password for an admin and prints it once. From v0.1.71, the admin is also signed out everywhere. API keys keep working.
 
 ```bash
 sudo vectis admin reset-password admin@example.com
@@ -685,6 +718,8 @@ vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confir
 | `vectis mailbox add` | Create a mailbox. |
 | `vectis mailbox remove` | Delete a mailbox. |
 | `vectis mailbox list` | List mailboxes. |
+| `vectis mailbox suspend-send` | Stop a mailbox from sending. |
+| `vectis mailbox resume-send` | Let a suspended mailbox send again. |
 | `vectis admin reset-password` | Set a new admin password; `--disable-totp` also turns TOTP off. |
 | `vectis logs SERVICE` | View service logs. |
 | `vectis update plan` | Check for updates and make a plan. |

@@ -221,8 +221,9 @@ If your account has TOTP enabled, a request that changes who has access needs yo
 
 - [Create](#create-admin), [update](#update-admin), or [delete](#delete-admin) an admin
 - [Create an API key](#create-api-key)
+- Create a SCIM token (Enterprise): `POST /api/v1/scim-tokens`
 
-This also applies to requests with an API key. They need a code of the admin who owns the key. Revoking a key doesn't need a code.
+This also applies to requests with an API key. They need a code of the admin who owns the key. Revoking a key or a SCIM token doesn't need a code.
 
 Each code works only once. If you have just signed in with a code, or need a second one, wait for the app to show the next.
 

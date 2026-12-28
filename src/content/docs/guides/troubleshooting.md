@@ -252,20 +252,13 @@ If you have forgotten the admin password, reset it on the server:
 sudo vectis admin reset-password admin@example.com
 ```
 
-The output prints the new password once. Copy it before closing the terminal. The admin is signed out everywhere, but API keys keep working.
+The output prints the new password once. Copy it before closing the terminal. From v0.1.71, the admin is also signed out everywhere. API keys keep working.
 
-Before v0.1.62, this command can't reach the database from the server itself. Run it in a container instead:
+Before v0.1.62, this command can't reach the database from the server itself. Run it in the API container instead:
 
 ```bash
-docker run --rm \
-  --network vectis_vectis-data \
-  -v /etc/vectis:/etc/vectis:ro \
-  --entrypoint vectis \
-  ghcr.io/veltara-works/vectis-api:latest \
-  admin reset-password admin@example.com
+sudo docker exec vectis-api vectis admin reset-password admin@example.com
 ```
-
-> **Avoid `docker compose run` here.** A Compose v5.x bug silently disconnects the live `vectis-api` container from its internal networks during the transient-container handoff, leaving the API unable to reach Postgres until manually reconnected.
 
 ### TOTP issues
 
@@ -281,6 +274,12 @@ sudo vectis admin reset-password admin@example.com --disable-totp
 ```
 
 This turns TOTP off and prints a new password, which is then enough to sign in. Set TOTP up again on the Admins page.
+
+If the answer is `unknown flag: --disable-totp`, the `vectis` command on the server is older than the rest, for example after an update from the dashboard. Run it in the API container instead:
+
+```bash
+sudo docker exec vectis-api vectis admin reset-password admin@example.com --disable-totp
+```
 
 ## DNS problems
 
