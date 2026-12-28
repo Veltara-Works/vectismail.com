@@ -129,8 +129,8 @@ certificates (bring your own) are also supported via `tls.provider: custom`.
   health-check, complete. Automatic rollback on failure. Advisory lock
   prevents concurrent operations.
 - **Backup and restore** — Scheduled backups with AES-256-GCM encryption.
-  Database, mail data, DKIM keys, and config archived. One-click restore
-  from the dashboard.
+  Database, mail data, DKIM keys, and config in one archive, which you
+  can restore on a new server.
 - **RBAC + MFA** — Three-tier roles: `super_admin`, `admin`, `domain_admin`.
   TOTP multi-factor auth. OIDC SSO with Google, Azure AD, and Keycloak
   (Pro). API key management with domain scoping.

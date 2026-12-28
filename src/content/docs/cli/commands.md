@@ -693,6 +693,18 @@ sudo vectis config apply
 
 The second command tells the mail filter about the restored domains. Until you run it, their mail may go out without a DKIM signature. If it answers that it "renders different image tags", the backup comes from another version of Vectis. The server then does this step by itself within a minute. To get the current version, run `sudo vectis update plan` and `sudo vectis update apply`.
 
+**The mail needs one more step.** The restore unpacks it to `/var/vectis/mail` on the server, but not into the mailboxes. Copy it there:
+
+```bash
+sudo docker stop vectis-postfix vectis-dovecot
+sudo sh -c 'cp -a /var/vectis/mail/. "$(docker volume inspect -f "{{.Mountpoint}}" vectis_mail-data)/"'
+sudo docker start vectis-dovecot vectis-postfix
+```
+
+Mail that is already in the mailboxes stays there. Once you have checked them, you can delete `/var/vectis/mail`; nothing uses that folder.
+
+> **Don't use the Restore button on the Backups page of the dashboard.** It replaces the mail with that of the backup, so messages that arrived since then are lost, and it doesn't restore domains, mailboxes, or settings. Use the command above instead.
+
 **Flags:**
 
 | Flag | Description |

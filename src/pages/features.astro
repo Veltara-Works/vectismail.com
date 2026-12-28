@@ -142,7 +142,7 @@ const release = await getLatestRelease()
 		<div class="feature-grid">
 			<div class="feature-card"><h3>Atomic Updates</h3><p>6-phase orchestrator: snapshot, migrate, pull, deploy, health check, complete. Automatic rollback on failure. Advisory lock prevents concurrent operations.</p></div>
 			<div class="feature-card"><h3>Verified Releases</h3><p>Every release is signed with an offline Ed25519 key. <code>vectis verify</code> proves your server runs exactly what was published for its version &mdash; every container image by digest and the CLI binary by hash &mdash; re-checks on a schedule, and emails you if anything stops matching.</p></div>
-			<div class="feature-card"><h3>Backup & Restore</h3><p>Scheduled backups with AES-256-GCM encryption. Database, mail data, DKIM keys, and config archived. One-click restore from the dashboard.</p></div>
+			<div class="feature-card"><h3>Backup & Restore</h3><p>Scheduled backups with AES-256-GCM encryption. Database, mail data, DKIM keys, and config in one archive, which you can restore on a new server.</p></div>
 			<div class="feature-card"><h3>RBAC + MFA</h3><p>Three-tier roles: super_admin, admin, domain_admin. TOTP multi-factor auth. OIDC SSO with Google, Azure AD, and Keycloak. API key management with domain scoping.</p></div>
 			<div class="feature-card"><h3>Observability</h3><p>Prometheus-format metrics and health alerts built in; optional Grafana dashboards and Loki log aggregation (off by default). Per-domain analytics on Pro. Everything you need to monitor at scale.</p></div>
 		</div>

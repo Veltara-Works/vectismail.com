@@ -87,7 +87,7 @@ Most of this applies whether your email is hosted or self-hosted:
 [Vectis Mail](/) is the self-hosted mail server we build. It installs Postfix, Dovecot and Rspamd on your own server in one guided command, and you manage it from an admin dashboard or a REST API. It's designed around the risks above:
 
 - **Updates** snapshot first, run health checks, and roll back automatically if anything fails.
-- **Backups** are scheduled and encrypted, and you restore them from the dashboard.
+- **Backups** are scheduled and encrypted, and you can restore them on a new server.
 - **You decide where your mail lives**, because it runs on whichever server you choose.
 
 If you're thinking about moving some or all of your mailboxes, start with the [migration guide](/guides/migrate-to-self-hosted-email/). The [installation guide](/getting-started/installation/) goes from a fresh VPS to a working mailbox.
