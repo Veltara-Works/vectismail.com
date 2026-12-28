@@ -229,14 +229,16 @@ If either check fails, the API returns a `403 Forbidden` error.
 
 ## Sending limits
 
-Vectis limits how much can be sent, to protect your server's reputation. Every recipient counts, including `cc` and `bcc`.
+Vectis limits how much can be sent, to protect your server's reputation. Every recipient counts, including `cc` and `bcc`. The hourly limits are shared: mail sent through the API, over SMTP, and with a mail app counts together.
 
 | Limit | Applies to | What happens |
 |-------|-----------|--------------|
 | 100 recipients per message | Every message | The message is refused (`TOO_MANY_RECIPIENTS`). |
-| 500 recipients per hour | A sender with a mailbox | The mailbox is suspended from sending: this message is refused with `RATE_LIMIT_EXCEEDED`, later ones with `MAILBOX_SUSPENDED`. An admin can lift the suspension with **Resume Sending** on the Mailboxes page of the dashboard, or with `POST /api/v1/abuse/mailboxes/{id}/unsuspend`. |
+| 500 recipients per hour | A sender with a mailbox | The mailbox is suspended from sending: this message is refused with `RATE_LIMIT_EXCEEDED`, later ones with `MAILBOX_SUSPENDED`. See [Resume sending](#resume-sending). |
 | 1,000 recipients per domain per hour, counting all senders of the domain | A sender without a mailbox, such as `noreply@` | Messages are refused with `RATE_LIMIT_EXCEEDED` until the next full hour. |
 | The day's [IP warmup](/guides/ip-warmup/) limit | Recipients outside your server, while warmup is active | Messages are refused with `WARMUP_LIMIT`. The `Retry-After` header gives the seconds until the limit resets. |
+
+Over SMTP, a single message to more than 500 recipients is refused without suspending the mailbox. Split it into smaller ones and spread them over several hours.
 
 A sudden increase in sending is recorded for the admins, but doesn't block anything.
 
@@ -248,6 +250,21 @@ A sudden increase in sending is recorded for the admins, but doesn't block anyth
   }
 }
 ```
+
+### Resume sending
+
+A suspended mailbox stays suspended until an admin lifts the suspension, with **Resume Sending** on the Mailboxes page of the dashboard or through the API:
+
+```
+POST /api/v1/abuse/mailboxes/{id}/unsuspend
+```
+
+```bash
+curl -X POST https://mail.example.com/api/v1/abuse/mailboxes/0192abc0-.../unsuspend \
+  -H "Authorization: Bearer vectis_abc123..."
+```
+
+**Resume Sending** in the dashboard also starts the hourly count again, and `count_reset` in the response is `true`. With an API key, the count stays as it is (`false`): a mailbox that is over the limit is suspended again by its next message until the next full hour.
 
 ## Webhook events
 

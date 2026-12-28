@@ -168,7 +168,7 @@ Updates mailbox settings. Only include the fields you want to change.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `password` | string | New password (re-hashed with Argon2id). |
+| `password` | string | New password, 8 to 128 characters (hashed server-side with Argon2id). A shorter or longer one is refused with `WEAK_PASSWORD` (400). |
 | `display_name` | string | Updated display name. |
 | `quota_mb` | integer | New quota in megabytes. |
 | `active` | boolean | Enable or disable the mailbox. |

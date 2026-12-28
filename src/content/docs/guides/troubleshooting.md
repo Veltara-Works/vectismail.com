@@ -246,7 +246,15 @@ vectis logs dovecot --tail 100
 vectis logs api --tail 100
 ```
 
-If you have forgotten the admin password, you can reset it. SSH into the host and run a one-shot recovery container — the host `vectis` binary cannot reach Postgres (the data network is `internal: true`), so the reset must run inside a container on that network:
+If you have forgotten the admin password, reset it on the server:
+
+```bash
+sudo vectis admin reset-password admin@example.com
+```
+
+The output prints the new password once. Copy it before closing the terminal. The admin is signed out everywhere, but API keys keep working.
+
+Before v0.1.62, this command can't reach the database from the server itself. Run it in a container instead:
 
 ```bash
 docker run --rm \
@@ -257,17 +265,22 @@ docker run --rm \
   admin reset-password admin@example.com
 ```
 
-The output prints the new password once. Copy it before closing the terminal.
-
-> **Avoid `docker compose run` here.** A Compose v5.x bug silently disconnects the live `vectis-api` container from its internal networks during the transient-container handoff, leaving the API unable to reach Postgres until manually reconnected. The `docker run --network` form above sidesteps that bug entirely.
+> **Avoid `docker compose run` here.** A Compose v5.x bug silently disconnects the live `vectis-api` container from its internal networks during the transient-container handoff, leaving the API unable to reach Postgres until manually reconnected.
 
 ### TOTP issues
 
 If TOTP (two-factor authentication) is enabled and your authenticator app is out of sync:
 
 - Verify your device clock is accurate (TOTP is time-based)
-- Use backup codes if available
-- As a last resort, disable TOTP via the API with a valid TOTP code
+- Use each code only once: if you have just signed in with it, wait for the next one
+
+If you no longer have the authenticator app, reset the password on the server and add `--disable-totp` (v0.1.71 or newer):
+
+```bash
+sudo vectis admin reset-password admin@example.com --disable-totp
+```
+
+This turns TOTP off and prints a new password, which is then enough to sign in. Set TOTP up again on the Admins page.
 
 ## DNS problems
 

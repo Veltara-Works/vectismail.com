@@ -359,7 +359,7 @@ vectis mailbox add --email alice@example.com --display-name "Alice Johnson" --qu
 | Flag | Description |
 |------|-------------|
 | `--email ADDRESS` | Full email address (required). |
-| `--password PASS` | Password. If omitted, you are prompted securely. |
+| `--password PASS` | Password, 8 to 128 characters. If omitted, you are prompted securely. |
 | `--display-name NAME` | Full name of the mailbox owner. |
 | `--quota MB` | Quota in megabytes (default 1024). |
 
@@ -398,6 +398,29 @@ vectis mailbox list --domain example.com --json
 |------|-------------|
 | `--domain NAME` | Only list mailboxes for this domain (default: all domains). |
 | `--json` | Output as JSON instead of a table. |
+
+## Admin commands
+
+### vectis admin reset-password
+
+Sets a new random password for an admin and prints it once. The admin is signed out everywhere, but API keys keep working.
+
+```bash
+sudo vectis admin reset-password admin@example.com
+
+# Lost the authenticator app too
+sudo vectis admin reset-password admin@example.com --disable-totp
+```
+
+Without an email address, the command uses `admin_email` from `secrets.yaml`.
+
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--disable-totp` | Also turn two-factor sign-in (TOTP) off, so the new password is enough. Needs v0.1.71 or newer. |
+
+**Exit codes:** `0` = new password set, `1` = error.
 
 ## Log viewing
 
@@ -662,6 +685,7 @@ vectis backup restore /var/vectis/backups/vectis-20260404-120000.tar.gz --confir
 | `vectis mailbox add` | Create a mailbox. |
 | `vectis mailbox remove` | Delete a mailbox. |
 | `vectis mailbox list` | List mailboxes. |
+| `vectis admin reset-password` | Set a new admin password; `--disable-totp` also turns TOTP off. |
 | `vectis logs SERVICE` | View service logs. |
 | `vectis update plan` | Check for updates and make a plan. |
 | `vectis update apply` | Apply the plan. |

@@ -82,7 +82,7 @@ A relay you run is only as good as its safeguards. These are built into Vectis M
 
 - **No open relay.** Port 25 is for receiving mail from other servers. It doesn't accept logins, and it won't relay mail for anyone who isn't authenticated.
 - **TLS required for sending.** Ports 587 and 465 require encryption, with TLS 1.2 as the minimum.
-- **Sending limits.** Per-mailbox and per-domain hourly sending rates are tracked, and a mailbox that exceeds its limit is suspended automatically, so a leaked app password can't burn your reputation overnight. Sudden spikes raise an alert.
+- **Sending limits.** Per-mailbox and per-domain hourly sending rates are tracked, counting every recipient, and a mailbox that sends to more than 500 recipients in an hour is suspended automatically, so a leaked app password can't burn your reputation overnight. Sudden spikes raise an alert.
 - **IP warmup.** A new server's IP has no reputation yet. During warmup, sends over the day's allowance are deferred with a temporary `452 4.5.3` reply, which apps and SMTP clients retry later, instead of being sent too fast. See the [IP warmup guide](/guides/ip-warmup/).
 - **DKIM signing and DMARC** for every domain, set up when you add the domain. See [DKIM, SPF and DMARC](/guides/dkim-spf-dmarc/).
 
