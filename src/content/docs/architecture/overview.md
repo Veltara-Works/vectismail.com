@@ -221,7 +221,7 @@ Postfix and Dovecot never need write access. If either container is compromised,
 - Foreign keys on domain deletion use `RESTRICT` (prevents accidental cascade).
 - Foreign keys on admin deletion use `SET NULL` (preserves audit history) or `CASCADE` (sessions).
 - Passwords use Argon2id (memory=64 MB, iterations=3, parallelism=4).
-- Forward-only migrations via golang-migrate, with a `pg_dump` snapshot before each update.
+- Forward-only migrations via golang-migrate, with a `pg_dump` snapshot before each update. A rollback restores the snapshot if the update changed the structure of the database.
 
 ## Security model
 
