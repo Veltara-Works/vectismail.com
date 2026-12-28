@@ -153,9 +153,8 @@ If you'd rather script it or integrate with your own tooling, use the CLI or the
 ### Via the CLI
 
 ```bash
-# Add a domain, then turn on DKIM signing for it
+# Add a domain (before v0.1.72, also run: sudo vectis config apply)
 sudo vectis domain add --name example.com
-sudo vectis config apply
 
 # Create a mailbox (password: 8 to 128 characters)
 sudo vectis mailbox add --email hello@example.com --password 'a-long-passphrase'

@@ -154,11 +154,33 @@ sudo vectis health --service api
 
 **Exit codes:** `0` = all healthy, `1` = one or more aren't.
 
+---
+
+### vectis tls status
+
+Shows the TLS certificate that web (443), SMTP (465) and IMAP (993) present on this server, and how long it is still valid. On versions before v0.1.72 this only works inside a container; use [`vectis domain check`](#vectis-domain-check) there.
+
+```bash
+sudo vectis tls status
+```
+
+**Example output:**
+
+```
+web:       ✓  CN=mail.example.com  issuer=R12  expires=2027-02-28  days_left=62
+smtp:      ✓  CN=mail.example.com  issuer=R12  expires=2027-02-28  days_left=62
+imap:      ✓  CN=mail.example.com  issuer=R12  expires=2027-02-28  days_left=62
+```
+
+A certificate that is about to expire, has expired, is only a temporary one, or isn't trusted is marked with the reason.
+
+**Exit codes:** `0` = status shown, `1` = `config.yaml` can't be read.
+
 ## Configuration commands
 
 ### vectis config validate
 
-Validates `config.yaml` and `secrets.yaml` without making any changes.
+Validates `config.yaml` and `secrets.yaml` without making any changes. If you use [your own TLS certificate](/guides/tls-certificates/#your-own-certificate), it also checks the two files.
 
 ```bash
 sudo vectis config validate
@@ -242,10 +264,9 @@ Adds a new domain and creates its DKIM key.
 
 ```bash
 sudo vectis domain add --name example.com
-sudo vectis config apply
 ```
 
-The second command is needed for DKIM: until you run it, mail from the new domain isn't signed. If you add a domain in the dashboard or through the API, this happens automatically.
+Mail from the new domain is signed with DKIM at once. If that can't be set up, the command says so and tells you what to run. Before v0.1.72, run `sudo vectis config apply` afterwards: until then, mail from the new domain isn't signed.
 
 **Flags:**
 
@@ -288,7 +309,7 @@ sudo vectis domain remove --name example.com --confirm
 | `--name NAME` | Domain to remove (required). |
 | `--confirm` | Required to proceed with the destructive removal. |
 
-After removal, run `vectis config apply` so DKIM and spam config no longer reference the domain.
+The mail filter's settings for the domain are removed as well. Before v0.1.72, run `sudo vectis config apply` afterwards for that.
 
 ---
 
@@ -512,13 +533,29 @@ Without a plan, `vectis update apply` stops with an error and changes nothing.
 
 ### vectis update rollback
 
-Rolls back the last update: the server runs the previous version again, with the configuration from before the update.
+Rolls back the last update and waits for the result: the server runs the previous version again, with the configuration from before the update.
 
 ```bash
 sudo vectis update rollback
 ```
 
-**Known problems in v0.1.71 and earlier:**
+The database stays as it is, unless the update changed its structure. Then the previous version needs the database from just before the update, and accounts, passwords, and settings that were changed since then are lost. The command stops and says so. If you want to go ahead:
+
+```bash
+sudo vectis update rollback --restore-database
+```
+
+The mail stays in any case. An update that fails is rolled back by itself, with the database if necessary.
+
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--restore-database` | Go ahead even if the database has to go back to its state before the update. |
+
+**Exit codes:** `0` = rolled back, `1` = not rolled back, or the rollback failed.
+
+**Before v0.1.72:**
 
 - The command prints `CRITICAL: Rollback failed` and ends with exit code `1` even if the rollback works. The history on the Updates page of the dashboard shows how it really went.
 - It does nothing if you have made a new plan since the update, on the command line or in the dashboard.
@@ -686,36 +723,54 @@ vectis-20261227-120000.tar.gz.enc             2.6 GB       2026-12-27 12:03:13
 
 ### vectis backup restore
 
-Restores from a backup archive. This is a destructive operation that stops all services, replaces all data, and restarts.
+Restores the server from a backup archive. The services stop while it runs.
 
-To restore on a new server, put your copy of the old server's `secrets.yaml` into `/etc/vectis/` before you run `vectis install` there. The archive can only be opened with the key in that file.
+- **Accounts, settings, and DKIM keys** are replaced by those from the backup. Whatever was changed there since then is lost.
+- **Mail** is only added. Messages and mail filters that are on the server stay as they are. A message that was moved or deleted since the backup appears again in its old folder.
+- **Personal data that was erased since the backup** (GDPR requests, Enterprise) is erased again.
 
 ```bash
 sudo vectis backup restore /var/vectis/backups/vectis-20261228-120000.tar.gz.enc --confirm
-sudo vectis config apply
 ```
 
-The second command tells the mail filter about the restored domains. Until you run it, their mail may go out without a DKIM signature. If it answers that it "renders different image tags", the backup comes from another version of Vectis. The server then does this step by itself within a minute. To get the current version, run `sudo vectis update plan` and `sudo vectis update apply`.
+To restore on a new server, put your copy of the old server's `secrets.yaml` into `/etc/vectis/` before you run `vectis install` there. The archive can only be opened with the key in that file. If the old server used [your own TLS certificate](/guides/tls-certificates/#your-own-certificate), put its two files back in their place as well.
 
-**The mail needs one more step.** The restore unpacks it to `/var/vectis/mail` on the server, but not into the mailboxes. Copy it there:
+If the backup comes from an older version of Vectis, the server runs that version afterwards, and the command says so. To get the current version, run `sudo vectis update plan` and `sudo vectis update apply`.
 
-```bash
-sudo docker stop vectis-postfix vectis-dovecot
-sudo sh -c 'cp -an /var/vectis/mail/. "$(docker volume inspect -f "{{.Mountpoint}}" vectis_mail-data)/"'
-sudo docker start vectis-dovecot vectis-postfix
-```
-
-This only adds what is missing. Mail and mail filters that are already there stay as they are, and `cp` may warn that `-n` is non-portable, which you can ignore. On the same server, a message that was read, moved or deleted since the backup appears again. Once you have checked the mailboxes, you can delete `/var/vectis/mail`; nothing uses that folder.
-
-> **Don't use the Restore button on the Backups page of the dashboard.** It replaces the mail with that of the backup, so messages that arrived since then are lost, and it doesn't restore domains, mailboxes, or settings. Use the command above instead.
+If something goes wrong, the database is either completely restored or as it was, and the services start again. You can run the command again.
 
 **Flags:**
 
 | Flag | Description |
 |------|-------------|
 | `--confirm` | Required to proceed. Prevents accidental restores. |
+| `--skip-mail` | Leave the mail on the server as it is. |
 
 **Exit codes:** `0` = restore complete, `1` = restore failed, `2` = `--confirm` is missing.
+
+#### Before v0.1.72
+
+Two more steps are needed in these versions:
+
+1. Tell the mail filter about the restored domains. Until you do, their mail may go out without a DKIM signature:
+
+   ```bash
+   sudo vectis config apply
+   ```
+
+   If it answers that it "renders different image tags", the backup comes from another version of Vectis. The server then does this step by itself within a minute.
+
+2. Copy the mail into the mailboxes. The restore only unpacks it to `/var/vectis/mail` on the server:
+
+   ```bash
+   sudo docker stop vectis-postfix vectis-dovecot
+   sudo sh -c 'cp -an /var/vectis/mail/. "$(docker volume inspect -f "{{.Mountpoint}}" vectis_mail-data)/"'
+   sudo docker start vectis-dovecot vectis-postfix
+   ```
+
+   This only adds what is missing, and `cp` may warn that `-n` is non-portable, which you can ignore. On the same server, a message that was read, moved or deleted since the backup appears again. Once you have checked the mailboxes, you can delete `/var/vectis/mail`; nothing uses that folder.
+
+> **Don't use the Restore button that the Backups page of the dashboard has in these versions.** It replaces the mail with that of the backup, so messages that arrived since then are lost, and it doesn't restore domains, mailboxes, or settings.
 
 ## Command summary
 
@@ -726,6 +781,7 @@ This only adds what is missing. Mail and mail filters that are already there sta
 | `vectis serve` | Start the API server. The API container runs it. |
 | `vectis status` | Show service status. |
 | `vectis health` | Show detailed health checks. |
+| `vectis tls status` | Show the TLS certificate of web and mail. |
 | `vectis config validate` | Validate configuration files. |
 | `vectis config diff` | Show pending config changes. |
 | `vectis config apply` | Apply config changes. |
@@ -766,7 +822,7 @@ These commands aren't explained above. Add `--help` to see their flags:
 | `vectis license verify` | Check the license token of this server. |
 | `vectis migrate status` | Show the version of the database schema. |
 
-The installation, the containers, and development use some more commands, which you don't need to run yourself: `vectis admin init`, `vectis config generate`, `vectis migrate up`, `vectis tls extract-traefik`, `vectis tls generate-internal`, `vectis tls self-signed`, and `vectis tls status`. To see when the certificate of your mail server expires, use [`vectis domain check`](#vectis-domain-check).
+The installation, the containers, and development use some more commands, which you don't need to run yourself: `vectis admin init`, `vectis config generate`, `vectis migrate up`, `vectis tls extract-traefik`, `vectis tls generate-internal`, and `vectis tls self-signed`.
 
 ## Related
 

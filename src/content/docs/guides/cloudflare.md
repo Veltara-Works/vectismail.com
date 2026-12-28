@@ -101,7 +101,7 @@ Note: This requires additional Traefik configuration to accept traffic for both 
 
 Vectis issues its Let's Encrypt certificate automatically using the **HTTP-01** challenge (Traefik on port 80), so built-in issuance does not use Cloudflare's API. For this to work, make sure your mail hostname's A record is set to **DNS only** (grey cloud) — see below — and that port 80 is reachable.
 
-Certificates from a DNS-01 challenge, such as wildcard certificates, aren't supported yet. See [TLS certificates](/guides/tls-certificates/).
+If you can't open port 80, or you want a wildcard certificate, get one with a DNS-01 challenge, for example with certbot's Cloudflare plugin, and use it as [your own certificate](/guides/tls-certificates/#your-own-certificate). Vectis loads the renewed files by itself.
 
 ## Cloudflare DNS settings to check
 
@@ -220,6 +220,6 @@ No. PTR records are configured at your VPS provider's control panel, not in Clou
 ## Next steps
 
 - [DNS setup quickstart](/getting-started/dns-setup/) for a condensed record reference
-- [TLS certificates](/guides/tls-certificates/) for how certificates are issued and renewed
+- [TLS certificates](/guides/tls-certificates/) for Let's Encrypt and your own certificate
 - [DKIM, SPF & DMARC](/guides/dkim-spf-dmarc/) for authentication deep dive
 - [Troubleshooting](/guides/troubleshooting/) for diagnosing DNS-related issues
