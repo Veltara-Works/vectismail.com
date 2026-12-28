@@ -688,7 +688,10 @@ To restore on a new server, put your copy of the old server's `secrets.yaml` int
 
 ```bash
 sudo vectis backup restore /var/vectis/backups/vectis-20261228-120000.tar.gz.enc --confirm
+sudo vectis config apply
 ```
+
+The second command tells the mail filter about the restored domains. Until you run it, their mail may go out without a DKIM signature. If it answers that it "renders different image tags", the backup comes from another version of Vectis. The server then does this step by itself within a minute. To get the current version, run `sudo vectis update plan` and `sudo vectis update apply`.
 
 **Flags:**
 
