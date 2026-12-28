@@ -546,7 +546,7 @@ curl -X DELETE https://mail.example.com/api/v1/api-keys/0192abc0-... \
 GET /api/v1/audit
 ```
 
-Returns audit log entries, newest first. Requires `super_admin` role. Entries are kept for 90 days, unless you set another number of days with `retention_days` under `audit` in `config.yaml`.
+Returns audit log entries, newest first. Requires `super_admin` role. Entries are kept for 90 days, unless you set another number of days with `retention_days` under `audit` in `/etc/vectis/config.yaml`, then check the file and restart the API: `sudo vectis config validate && sudo docker restart vectis-api`.
 
 **Query parameters:**
 
@@ -631,6 +631,82 @@ The JSON file doesn't have the usual `data` and `meta` fields. In both formats, 
   ]
 }
 ```
+
+## Sender check
+
+Someone who signs in with a mailbox, in a mail app or webmail, should send as that mailbox, or as an active alias or catch-all that delivers to it. Since v0.1.70, the server records it when they use another sender address. The mail is still sent, unless you [refuse it](#refuse-other-sender-addresses).
+
+### List recorded events
+
+```
+GET /api/v1/abuse/events
+```
+
+Returns the newest 100 events about unusual sending, newest first. There is no paging. Requires `super_admin` or `admin` role. Events from the sender check have the type `sender_mismatch`. Other types are, for example, about mailboxes that were suspended for sending too much.
+
+```bash
+curl https://mail.example.com/api/v1/abuse/events \
+  -H "Authorization: Bearer vectis_abc123..."
+```
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "0192abc0-def1-7000-8000-000000000090",
+      "domain_id": "0192abc0-def1-7000-8000-000000000001",
+      "mailbox_id": "0192abc0-def1-7000-8000-000000000010",
+      "event_type": "sender_mismatch",
+      "severity": "info",
+      "details": {
+        "path": "submission",
+        "login": "alice@example.com",
+        "sender": "sales@example.com",
+        "refused": false
+      },
+      "action": "none",
+      "resolved": false,
+      "created_at": "2026-12-28T04:12:00Z"
+    }
+  ],
+  "meta": { "request_id": "...", "timestamp": "..." }
+}
+```
+
+`login` is the mailbox that signed in, and `sender` the sender address its mail app gave the server (the envelope sender). `refused` says whether the mail was refused. The same pair is recorded once a day, not for every message.
+
+### Refuse other sender addresses
+
+1. Look through the recorded events. For each sender address that is really used, check what it is:
+   - **No mailbox or alias has it yet:** [create an alias](/api/aliases/#create-alias) that delivers to the mailbox.
+   - **An alias:** add the mailbox to its [destinations](/api/aliases/#update-alias). Send the complete list, because the update replaces the old one. The mailbox then also gets the mail for this alias.
+   - **Another mailbox:** don't create an alias for it, because the alias would take that mailbox's incoming mail. To send from this address, sign in with that mailbox.
+   - **On a domain that isn't on your server:** it can't be allowed.
+2. In `/etc/vectis/config.yaml`, add the setting to the existing `postfix:` section. A second `postfix:` section is an error.
+
+   ```yaml
+   postfix:
+     # ... your other settings
+     sender_check: enforce
+   ```
+
+3. Check the file. If it has no errors, restart the API:
+
+   ```bash
+   sudo vectis config validate && sudo docker restart vectis-api
+   ```
+
+   If the check says `field sender_check not found`, the `vectis` command is older than your server. Run `sudo vectis update self`, then repeat this step.
+
+| Value | Mail with another sender address |
+|-------|----------------------------------|
+| `report` | Recorded and sent. This is the default. |
+| `enforce` | Recorded and refused. The mail app gets an error. |
+| `off` | Sent without a record. |
+
+Versions before v0.1.70 don't start with this setting. Remove it before you go back to one.
 
 ## Related
 

@@ -85,7 +85,7 @@ curl "https://mail.example.com/api/v1/analytics?period=7d" \
 | `received` | integer | Inbound messages received, without those marked as spam. |
 | `bounced` | integer | Bounces of messages sent with the Sending API, one per recipient. |
 | `spam` | integer | Always `0` at the moment. |
-| `failed` | integer | Always `0` at the moment. |
+| `failed` | integer | Messages sent with the Sending API that the server gave up on after 5 days, one per recipient (since v0.1.70). |
 | `size_bytes` | integer | Total inbound message size in bytes. |
 | `bounce_rate` | number | Bounced / sent * 100 (percentage, not rounded). |
 | `spam_rate` | number | Always `0` at the moment. |
@@ -173,10 +173,10 @@ curl "https://mail.example.com/api/v1/analytics?domain_id=0192abc0-...&period=30
 
 Vectis supports opt-in open and click tracking for messages sent with the [Sending API](/api/sending/). Two things are needed:
 
-- Set `enabled: true` under `tracking` in `config.yaml` and run `vectis config apply`. It's off by default, because an open or click is recorded with the recipient's IP address and user agent, which is personal data.
+- Set `enabled: true` under `tracking` in `/etc/vectis/config.yaml`, then check the file and restart the API: `sudo vectis config validate && sudo docker restart vectis-api`. It's off by default, because an open or click is recorded with the recipient's IP address and user agent, which is personal data.
 - Send the message with `track_opens` or `track_clicks` set to `true`. The API then inserts a transparent 1x1 tracking pixel for opens, or rewrites the links for clicks. Only the HTML body can be tracked.
 
-Recorded events are kept without a time limit by default. To delete them automatically after a number of days, set `tracking_event_days` under `retention` in `config.yaml`.
+Recorded events are kept without a time limit by default. To delete them automatically after a number of days, set `tracking_event_days` under `retention` in `config.yaml` and restart the API in the same way.
 
 ### Open tracking
 

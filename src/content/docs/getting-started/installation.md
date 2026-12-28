@@ -124,7 +124,7 @@ From **v0.1.13**, Vectis applies per-container memory ceilings keyed off a `reso
 
 "Base" is `postgres` + `valkey` + `api` + `orchestrator` + `traefik` + `postfix` + `dovecot` + `rspamd` — the always-on services. Each optional service (webmail, observability stack, ClamAV, pgbouncer, cert-extractor) adds its own profile-scaled ceiling on top. Webmail and cert-extractor are on by default for new installs. These are ceilings, not typical use: a fresh `small` install with webmail uses about 1 GB.
 
-To switch profile after install: edit `/etc/vectis/config.yaml`, change `resources.profile`, then `vectis update apply`. The brief container restart that follows picks up the new ceilings.
+To switch profile after install, change `resources.profile` in `/etc/vectis/config.yaml`, then run `sudo vectis config apply`. It restarts every service whose limit changed, usually all of them, so expect a short interruption. The orchestrator's own limit changes with the next update.
 
 ## Download
 
@@ -281,10 +281,10 @@ The generated docker-compose file lives at `/etc/vectis/docker-compose.yml`, and
 Changes to `config.yaml` are applied via:
 
 ```bash
-vectis config apply
+sudo vectis config apply && sudo docker restart vectis-api
 ```
 
-This regenerates affected service configs and reloads the relevant containers.
+The first command regenerates affected service configs and reloads the relevant containers. The second makes the API read the new settings.
 
 ## Next steps
 

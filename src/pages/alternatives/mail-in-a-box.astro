@@ -259,8 +259,8 @@ const dateModified = '2026-11-01'
 			you do manually.
 		</p>
 		<p>
-			On Vectis Mail an update is one command, <code>vectis update apply</code>, and it is
-			the same whether or not you've customised the box. It snapshots the database and
+			On Vectis Mail an update is two commands, <code>vectis update plan</code> and <code>vectis update apply</code>,
+			or two buttons in the dashboard, and it is the same whether or not you've customised the box. It snapshots the database and
 			stack first, pulls the new release's images (verified against a signed manifest),
 			recreates the services, and checks that Postfix, Dovecot, Rspamd and the API are all
 			answering before it calls the update done. If any step fails, it restores the

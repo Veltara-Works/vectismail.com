@@ -61,6 +61,9 @@ standard protocols throughout.
   rather than bouncing. Mail between your own domains doesn't count.
   Progress is on the Deliverability dashboard; see the
   [IP warmup guide](/guides/ip-warmup/).
+- **Reports for mail the server gave up on.** When the server gives up on a
+  message from the Sending API after 5 days, the message becomes `failed` and a
+  [webhook](/api/webhooks/#event-types) can get `mail.failed`.
 - **Redis-backed filtering.** Rspamd shares the stack's Valkey store, so rate
   limiting and reply tracking run out of the box, and greylisting works when you
   turn it on (system-wide, or per domain on Pro).
@@ -106,6 +109,14 @@ standard protocols throughout.
   tightened authentication (per-account and per-IP login rate limiting, TOTP
   replay protection), added CSRF protection, enforced API-key domain scoping,
   bounded inbound-message resource use, and moved secret hashing to Argon2id.
+- **Password guessing gets blocked.** Ten refused SMTP logins within a day block an
+  address from the mail app ports for an hour, and longer each time it goes on.
+  Incoming mail is never blocked. New installs have this from the start; on an
+  existing server, run [`sudo vectis fail2ban setup`](/cli/commands/#vectis-fail2ban-setup)
+  once.
+- **Senders checked against the login.** When someone signs in with one mailbox but
+  sends as an address that isn't theirs, the server records it, and refuses the mail
+  if you want. See [Sender check](/api/admin/#sender-check).
 - **Signed releases (Ed25519).** Every release binary and release manifest is
   signed with an offline Ed25519 key whose public half is compiled into the
   product, and verified in-process before any self-update — defence against a
