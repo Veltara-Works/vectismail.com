@@ -97,8 +97,9 @@ Errors return the appropriate HTTP status code along with a structured error obj
 | 401 | `SESSION_INVALID` | Session expired or token invalid. |
 | 401 | `API_KEY_INVALID` | API key not found or expired. |
 | 401 | `INVALID_CREDENTIALS` | Wrong email or password. |
-| 401 | `TOTP_INVALID` | Invalid TOTP code. |
-| 401 | `TOTP_SESSION_INVALID` | The TOTP session has expired or was already used. Start the login again. |
+| 400 | `TOTP_REQUIRED` | Your account has TOTP enabled, and the request needs a [TOTP code](/api/admin/#totp-codes-for-account-changes). |
+| 401 | `TOTP_INVALID` | Wrong TOTP code, or a code that was already used. |
+| 401 | `TOTP_SESSION_INVALID` | The TOTP session has expired or was already used, or the password was changed. Start the login again. |
 | 403 | `FORBIDDEN` | Insufficient role or domain access. |
 | 403 | `API_KEY_DOMAIN_SCOPE` | The API key is restricted to specific domains and can't be used for this. |
 | 403 | `CSRF_FAILED` | A browser request from another website tried to change something with the session cookie. |
@@ -109,7 +110,7 @@ Errors return the appropriate HTTP status code along with a structured error obj
 | 409 | `DOMAIN_EXISTS`, `MAILBOX_EXISTS`, `ALIAS_EXISTS`, `ADMIN_EXISTS` | There already is one with this name or address. |
 | 409 | `DOMAIN_HAS_MAILBOXES`, `DOMAIN_HAS_ALIASES` | The domain can't be deleted while it still has mailboxes or aliases. |
 | 429 | `API_KEY_RATE_LIMITED` | The API key has used up its requests for this minute. |
-| 429 | `RATE_LIMITED` | Too many login or password reset attempts. |
+| 429 | `RATE_LIMITED` | Too many login or password reset attempts, or too many wrong TOTP codes. |
 | 429 | `RATE_LIMIT_EXCEEDED` | The hourly [sending limit](/api/sending/#sending-limits) is reached. |
 | 500 | `INTERNAL_ERROR` | Unexpected server error. |
 
@@ -179,6 +180,7 @@ When a limit is reached, the answer is HTTP 429.
 |-------|-----------|---------|------------|
 | API key | All requests with the key | 60 requests per minute, or the `rate_limit` you set when creating the key | `API_KEY_RATE_LIMITED` |
 | Login | `POST /auth/login` | A limited number of attempts per IP address and per account. After that, wait for the number of seconds in the `Retry-After` header, at most 15 minutes. | `RATE_LIMITED` |
+| TOTP codes | Requests with a TOTP code from your authenticator app | 10 wrong codes in 15 minutes. After that, wait for the number of seconds in the `Retry-After` header. | `RATE_LIMITED` |
 | Password reset | `POST /auth/reset-request` and `POST /auth/reset-password` | 5 requests in 15 minutes per IP address, for both together | `RATE_LIMITED` |
 | Sending | `POST /send` and `POST /send/batch` | See [Sending limits](/api/sending/#sending-limits) | `RATE_LIMIT_EXCEEDED` |
 | Reverse proxy | All requests from an IP address | 50 requests per second; 20 for `POST`, `PATCH`, and `DELETE`; 10 for all `/auth/...` endpoints. Short bursts can go to twice that. | None: this answer isn't JSON |

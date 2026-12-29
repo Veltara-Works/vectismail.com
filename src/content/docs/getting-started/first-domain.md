@@ -148,19 +148,20 @@ All mailboxes, filtered by domain. From here you can view each user's mailbox (a
 
 ## Alternative methods
 
-If you'd rather script it or integrate with your own tooling, every wizard action is also available via CLI and API.
+If you'd rather script it or integrate with your own tooling, use the CLI or the API.
 
 ### Via the CLI
 
 ```bash
-# Add a domain
-vectis domain add example.com
+# Add a domain, then turn on DKIM signing for it
+sudo vectis domain add --name example.com
+sudo vectis config apply
 
-# Create a mailbox (password prompted interactively)
-vectis mailbox add hello@example.com
+# Create a mailbox (password: 8 to 128 characters)
+sudo vectis mailbox add --email hello@example.com --password 'a-long-passphrase'
 
-# Verify domain ownership
-vectis domain verify example.com
+# Check the DNS records
+sudo vectis domain check example.com
 ```
 
 ### Via the API

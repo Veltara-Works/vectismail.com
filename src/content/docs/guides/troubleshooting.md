@@ -11,10 +11,10 @@ Before diving into specific issues, check the overall state of your server:
 
 ```bash
 # Quick status of all services
-vectis status
+sudo vectis status
 
 # Detailed health checks
-vectis health
+sudo vectis health
 
 # Docker-level container status
 docker compose ps
@@ -24,8 +24,8 @@ A healthy server shows all services as `healthy` with reasonable uptime. If a se
 
 ```bash
 # Vectis CLI (recommended)
-vectis logs postfix --tail 100
-vectis logs dovecot --tail 100
+sudo vectis logs postfix --tail 100
+sudo vectis logs dovecot --tail 100
 
 # Docker logs (alternative)
 docker logs vectis-postfix --tail 100
@@ -43,7 +43,7 @@ docker logs vectis-dovecot --tail 100
 docker exec vectis-postfix mailq
 
 # Or via the Vectis CLI
-vectis logs postfix --tail 200
+sudo vectis logs postfix --tail 200
 ```
 
 If the queue contains messages, look at the reason for each deferred message. Common reasons:
@@ -72,7 +72,7 @@ If the connection times out, outbound port 25 is blocked: this is the single mos
 ### Step 3: Check DNS authentication
 
 ```bash
-vectis domain check example.com
+sudo vectis domain check example.com
 ```
 
 If SPF, DKIM, or DMARC are failing, see the [DKIM, SPF & DMARC guide](/guides/dkim-spf-dmarc/).
@@ -117,7 +117,7 @@ If the connection is refused, check:
 ### Step 3: Check Postfix is accepting mail for the domain
 
 ```bash
-vectis logs postfix --tail 200
+sudo vectis logs postfix --tail 200
 ```
 
 Look for `NOQUEUE: reject` lines. Common causes:
@@ -192,7 +192,7 @@ docker exec vectis-postfix ls -la /etc/ssl/mail/
 - Port 80 is not reachable (required for the HTTP-01 challenge)
 - The hostname's A record is wrong, or Let's Encrypt rate-limited the account
 
-**Solution**: Confirm port 80 is open and your hostname resolves to this server, then check the Traefik logs for the specific ACME error. The extractor writes a short-lived self-signed placeholder so mail services still start while issuance is pending. (On a custom certificate, supply valid PEM files and run `vectis config apply`.)
+**Solution**: Confirm port 80 is open and your hostname resolves to this server, then check the Traefik logs for the specific ACME error. The extractor writes a short-lived self-signed placeholder so mail services still start while issuance is pending.
 
 ### Certificate expired
 
@@ -226,7 +226,7 @@ The certificate's Common Name (CN) or Subject Alternative Name (SAN) must match 
 
 ```bash
 # Check Dovecot auth logs
-vectis logs dovecot --tail 100
+sudo vectis logs dovecot --tail 100
 ```
 
 **Common causes**:
@@ -243,31 +243,43 @@ vectis logs dovecot --tail 100
 
 ```bash
 # Check API logs for auth errors
-vectis logs api --tail 100
+sudo vectis logs api --tail 100
 ```
 
-If you have forgotten the admin password, you can reset it. SSH into the host and run a one-shot recovery container — the host `vectis` binary cannot reach Postgres (the data network is `internal: true`), so the reset must run inside a container on that network:
+If you have forgotten the admin password, reset it on the server:
 
 ```bash
-docker run --rm \
-  --network vectis_vectis-data \
-  -v /etc/vectis:/etc/vectis:ro \
-  --entrypoint vectis \
-  ghcr.io/veltara-works/vectis-api:latest \
-  admin reset-password admin@example.com
+sudo vectis admin reset-password admin@example.com
 ```
 
-The output prints the new password once. Copy it before closing the terminal.
+The output prints the new password once. Copy it before closing the terminal. From v0.1.71, the admin is also signed out everywhere. API keys keep working.
 
-> **Avoid `docker compose run` here.** A Compose v5.x bug silently disconnects the live `vectis-api` container from its internal networks during the transient-container handoff, leaving the API unable to reach Postgres until manually reconnected. The `docker run --network` form above sidesteps that bug entirely.
+Before v0.1.62, this command can't reach the database from the server itself. Run it in the API container instead:
+
+```bash
+sudo docker exec vectis-api vectis admin reset-password admin@example.com
+```
 
 ### TOTP issues
 
 If TOTP (two-factor authentication) is enabled and your authenticator app is out of sync:
 
 - Verify your device clock is accurate (TOTP is time-based)
-- Use backup codes if available
-- As a last resort, disable TOTP via the API with a valid TOTP code
+- Use each code only once: if you have just signed in with it, wait for the next one
+
+If you no longer have the authenticator app, reset the password on the server and add `--disable-totp` (v0.1.71 or newer):
+
+```bash
+sudo vectis admin reset-password admin@example.com --disable-totp
+```
+
+This turns TOTP off and prints a new password, which is then enough to sign in. Set TOTP up again on the Admins page.
+
+If the answer is `unknown flag: --disable-totp`, the `vectis` command on the server is older than the rest, for example after an update from the dashboard. Run it in the API container instead:
+
+```bash
+sudo docker exec vectis-api vectis admin reset-password admin@example.com --disable-totp
+```
 
 ## DNS problems
 
@@ -334,7 +346,7 @@ Use this carefully -- deleting queued messages means those emails will never be 
 docker compose ps | grep dovecot
 
 # Check Dovecot logs
-vectis logs dovecot --tail 100
+sudo vectis logs dovecot --tail 100
 
 # Test the port locally
 docker exec vectis-dovecot ss -tlnp | grep 993
@@ -382,7 +394,7 @@ clamav:
 Then apply:
 
 ```bash
-vectis config apply
+sudo vectis config apply
 ```
 
 ## Docker container crashes
@@ -408,7 +420,7 @@ docker logs vectis-postfix --tail 200
 | Dovecot | Missing TLS certificate | Ensure Traefik has issued the cert and the cert-extractor has mirrored it |
 | Rspamd | Invalid custom Lua or `local.d` config | Check `docker logs vectis-rspamd`, then `docker exec vectis-rspamd rspamadm configtest` |
 | ClamAV | Out of memory during signature update | Increase memory limits or disable ClamAV |
-| Postgres | Corrupted data files | Restore from backup: `vectis backup restore` |
+| Postgres | Corrupted data files | [Restore a backup](/cli/commands/#vectis-backup-restore) |
 
 ### Restarting a single service
 
@@ -438,16 +450,16 @@ If you need to file a support request or investigate a complex issue, collect th
 
 ```bash
 # System info
-vectis status --json > /tmp/vectis-status.json
+sudo vectis status --json > /tmp/vectis-status.json
 
 # All service logs (last 500 lines each)
-vectis logs postfix --tail 500 > /tmp/postfix.log 2>&1
-vectis logs dovecot --tail 500 > /tmp/dovecot.log 2>&1
-vectis logs rspamd --tail 500 > /tmp/rspamd.log 2>&1
-vectis logs api --tail 500 > /tmp/api.log 2>&1
+sudo vectis logs postfix --tail 500 > /tmp/postfix.log 2>&1
+sudo vectis logs dovecot --tail 500 > /tmp/dovecot.log 2>&1
+sudo vectis logs rspamd --tail 500 > /tmp/rspamd.log 2>&1
+sudo vectis logs api --tail 500 > /tmp/api.log 2>&1
 
 # DNS check
-vectis domain check example.com --json > /tmp/dns-check.json 2>&1
+sudo vectis domain check example.com --json > /tmp/dns-check.json 2>&1
 
 # Docker stats snapshot
 docker stats --no-stream > /tmp/docker-stats.txt

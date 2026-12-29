@@ -263,8 +263,8 @@ const dateModified = '2026-11-01'
 			or two buttons in the dashboard, and it is the same whether or not you've customised the box. It snapshots the database and
 			stack first, pulls the new release's images (verified against a signed manifest),
 			recreates the services, and checks that Postfix, Dovecot, Rspamd and the API are all
-			answering before it calls the update done. If any step fails, it restores the
-			snapshot on its own. You never find out mid-upgrade
+			answering before it calls the update done. If any step fails, it goes back to
+			the previous version on its own. You never find out mid-upgrade
 			that a hand edit broke the setup script, and <code>vectis verify</code> confirms
 			afterwards that the box runs exactly the published release. See
 			<a href="/getting-started/installation/">Installation</a> for the full update model.

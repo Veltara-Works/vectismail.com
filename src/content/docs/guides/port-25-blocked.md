@@ -30,7 +30,7 @@ The block is outbound only. Other servers can still reach yours on port 25, so *
 On a Vectis Mail server, preflight checks it for you:
 
 ```bash
-vectis preflight
+sudo vectis preflight
 ```
 
 ```

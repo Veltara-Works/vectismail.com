@@ -171,7 +171,7 @@ Pipe the script with no TTY (e.g. unattended cloud-init), and it'll skip the pro
 Verify the system is ready:
 
 ```bash
-vectis preflight
+sudo vectis preflight
 ```
 
 This checks OS version, CPU/RAM, port availability (25, 80, 443, 465, 587, 993, 995), outbound port 25 reachability, Docker version. Anything red here will block install — fix and re-run.
@@ -179,7 +179,7 @@ This checks OS version, CPU/RAM, port availability (25, 80, 443, 465, 587, 993, 
 ## Install
 
 ```bash
-vectis install
+sudo vectis install
 ```
 
 This is the heavy lift: 12 steps, usually 1–3 minutes depending on your network speed. It generates service configs, writes the docker-compose file, pulls all images, brings Postgres up first and waits for it to be healthy, runs database migrations, creates the initial admin account, then starts the rest of the stack.
@@ -204,24 +204,19 @@ When it finishes you'll see:
     ...
 ```
 
-> **Copy the admin password before closing the terminal.** It is only ever shown here. The plaintext is not written to disk anywhere — only its bcrypt hash. If you're running the installer in a VPS-provider web terminal, scrollback may be limited or absent, so copy *immediately*.
+> **Copy the admin password before closing the terminal.** It is only ever shown here. The plaintext is not written to disk anywhere — only its Argon2id hash. If you're running the installer in a VPS-provider web terminal, scrollback may be limited or absent, so copy *immediately*.
+
+> **Keep a copy of `/etc/vectis/secrets.yaml` outside of the server too**, for example in your password manager. Your backups are encrypted with a key from this file, and they don't contain the file itself. If the server is lost, you need that copy to restore a backup on a new one.
 
 ### Lost the admin password?
 
 If you closed the terminal before copying it, generate a new one with:
 
 ```bash
-docker run --rm \
-  --network vectis_vectis-data \
-  -v /etc/vectis:/etc/vectis:ro \
-  --entrypoint vectis \
-  ghcr.io/veltara-works/vectis-api:latest \
-  admin reset-password your-admin@example.com
+sudo vectis admin reset-password your-admin@example.com
 ```
 
 Output includes the new password — copy it once and use it to log in.
-
-> **Why not `docker compose run`?** A Compose v5.x bug silently disconnects the live `vectis-api` container from its internal Docker networks during the transient-container handoff. The plain `docker run --network` form above bypasses that interaction and is safe to repeat.
 
 ## Publish DNS records
 
@@ -249,7 +244,7 @@ The per-domain MX, SPF, DKIM, and DMARC records come from the **Setup Wizard** i
 
 ```bash
 # All containers healthy
-vectis status
+sudo vectis status
 
 # Admin UI loads
 # https://mail.example.com/admin

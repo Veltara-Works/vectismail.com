@@ -72,7 +72,7 @@ sudo vectis update plan
 sudo vectis update apply
 ```
 
-`vectis update apply` runs the 6-phase atomic orchestrator: snapshot → migrate → pull → deploy → health-check → complete. If any phase fails, the previous state is restored automatically.
+`vectis update apply` runs the 6-phase atomic orchestrator: snapshot → migrate → pull → deploy → health-check → complete. If any phase fails, it goes back to the previous version automatically.
 
 ## Pro license activation
 
@@ -89,11 +89,13 @@ Backups run automatically via the orchestrator. To create an ad-hoc backup:
 sudo vectis backup create
 ```
 
-Output is an AES-256-GCM encrypted tarball at `/var/lib/vectis/backups/`. Restore with:
+Output is an AES-256-GCM encrypted tarball in `/var/vectis/backups/`. Restore with:
 
 ```bash
-sudo vectis backup restore <backup-id>
+sudo vectis backup restore /var/vectis/backups/<file> --confirm
 ```
+
+The mail and the DKIM signing need two more steps after that: https://vectismail.com/cli/commands/#vectis-backup-restore
 
 See the disaster-recovery runbook in the operator docs: https://github.com/Veltara-Works/vectis/blob/main/docs/notes/disaster-recovery-runbook.md
 

@@ -76,15 +76,15 @@ curl -X POST https://mail.example.com/api/v1/auth/login \
   -c cookies.txt
 ```
 
-The TOTP session expires after 5 minutes and works only once. After a wrong code, or when the session has expired, start again from step 1.
+The TOTP session expires after 5 minutes and works only once. After a wrong code, or when the session has expired, start again from step 1. A TOTP code works only once, too.
 
 **Errors:**
 
 | Code | Status | Description |
 |------|--------|-------------|
 | `INVALID_CREDENTIALS` | 401 | Wrong email or password. |
-| `TOTP_INVALID` | 401 | Wrong TOTP code. |
-| `TOTP_SESSION_INVALID` | 401 | The TOTP session has expired or was already used. |
+| `TOTP_INVALID` | 401 | Wrong TOTP code, or a code that was already used. |
+| `TOTP_SESSION_INVALID` | 401 | The TOTP session has expired or was already used, or the password was changed after step 1. |
 | `RATE_LIMITED` | 429 | Too many attempts. See [Rate limiting](/api/#rate-limiting). |
 
 ### Get current admin
@@ -211,7 +211,27 @@ curl -X DELETE https://mail.example.com/api/v1/auth/totp \
   -d '{"code": "159263"}'
 ```
 
-Possible errors are `TOTP_INVALID` (401) for a wrong code and `TOTP_NOT_ENABLED` (400).
+Possible errors are `TOTP_INVALID` (401) for a wrong or already used code, `RATE_LIMITED` (429) after 10 wrong codes, and `TOTP_NOT_ENABLED` (400).
+
+If you no longer have your authenticator app, [turn TOTP off on the server](/guides/troubleshooting/#totp-issues).
+
+### TOTP codes for account changes
+
+If your account has TOTP enabled, a request that changes who has access needs your current code in the field `totp_code`:
+
+- [Create](#create-admin), [update](#update-admin), or [delete](#delete-admin) an admin
+- [Create an API key](#create-api-key)
+- Create a SCIM token (Enterprise): `POST /api/v1/scim-tokens`
+
+This also applies to requests with an API key. They need a code of the admin who owns the key. Revoking a key or a SCIM token doesn't need a code.
+
+Each code works only once. If you have just signed in with a code, or need a second one, wait for the app to show the next.
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `TOTP_REQUIRED` | 400 | `totp_code` is missing. |
+| `TOTP_INVALID` | 401 | Wrong TOTP code, or a code that was already used. |
+| `RATE_LIMITED` | 429 | 10 wrong codes. Wait for the number of seconds in the `Retry-After` header, at most 15 minutes. |
 
 ## OIDC single sign-on
 
@@ -303,6 +323,7 @@ Creates a new admin account. Requires `super_admin` role.
 | `password` | string | Yes | Initial password, 8 to 128 characters. |
 | `role` | string | No | `super_admin`, `admin` (default), or `domain_admin`. |
 | `domain_ids` | array | For `domain_admin` | IDs of the domains this admin manages. |
+| `totp_code` | string | With TOTP | Your own current TOTP code. Required if your account has TOTP enabled. See [TOTP codes for account changes](#totp-codes-for-account-changes). |
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/admins \
@@ -337,13 +358,16 @@ PATCH /api/v1/admins/{id}
 
 Changes an admin account. Requires `super_admin` role. Only include the fields you want to change.
 
+A new password signs the admin out everywhere and cancels unused password reset links. If it is your own, the session you change it with is replaced by a new one, so you stay signed in there. API keys keep working unless you set `revoke_api_keys`. A new email address cancels unused password reset links too.
+
 | Field | Type | Description |
 |-------|------|-------------|
 | `email` | string | New email address. |
 | `password` | string | New password, 8 to 128 characters. |
 | `role` | string | New role. When changing to `domain_admin`, also send `domain_ids`. |
 | `domain_ids` | array | Replaces the domains of a `domain_admin`. |
-| `totp_code` | string | Your own current TOTP code. Required if your account has TOTP enabled. |
+| `revoke_api_keys` | boolean | `true` also revokes all API keys of the admin. The response then has the number of revoked keys as `revoked_api_keys`. |
+| `totp_code` | string | Your own current TOTP code. Required if your account has TOTP enabled. See [TOTP codes for account changes](#totp-codes-for-account-changes). |
 
 ```bash
 curl -X PATCH https://mail.example.com/api/v1/admins/0192abc0-... \
@@ -357,8 +381,6 @@ curl -X PATCH https://mail.example.com/api/v1/admins/0192abc0-... \
 | Code | Status | Description |
 |------|--------|-------------|
 | `NO_FIELDS` | 400 | Nothing to change was sent. |
-| `TOTP_REQUIRED` | 400 | `totp_code` is missing. |
-| `TOTP_INVALID` | 401 | Wrong TOTP code. |
 | `LAST_SUPER_ADMIN` | 400 | The last super admin can't get another role. |
 
 ### Delete admin
@@ -372,8 +394,12 @@ Deletes an admin account. Requires `super_admin` role and the header `X-Confirm-
 ```bash
 curl -X DELETE https://mail.example.com/api/v1/admins/0192abc0-... \
   -H "Authorization: Bearer vectis_abc123..." \
-  -H "X-Confirm-Delete: true"
+  -H "X-Confirm-Delete: true" \
+  -H "Content-Type: application/json" \
+  -d '{"totp_code": "482910"}'
 ```
+
+The request body is only needed if your account has TOTP enabled. See [TOTP codes for account changes](#totp-codes-for-account-changes).
 
 **Errors:** `CONFIRMATION_REQUIRED` (400) without the header, `CANNOT_DELETE_SELF` (400) for your own account, and `LAST_SUPER_ADMIN` (400) for the last super admin.
 
@@ -487,6 +513,7 @@ Creates a new API key. The raw key is returned only in this response -- store it
 | `scoped_domain_ids` | array | For a `domain_admin` | `[]` | Restrict key to specific domains. Empty = all domains. |
 | `rate_limit` | integer | No | `60` | Requests per minute. Set to `0` for unlimited. |
 | `expires_in_days` | integer | No | _(never)_ | Number of days until the key expires. `0` or omit for no expiry. |
+| `totp_code` | string | With TOTP | -- | Your own current TOTP code. Required if your account has TOTP enabled. See [TOTP codes for account changes](#totp-codes-for-account-changes). |
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/api-keys \

@@ -119,7 +119,7 @@ After adding all records, use the Vectis deliverability checker:
 
 ```bash
 # Via CLI
-vectis domain check example.com
+sudo vectis domain check example.com
 
 # Via API
 curl https://your-hostname/api/v1/domains/DOMAIN_ID/deliverability \

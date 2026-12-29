@@ -1,17 +1,17 @@
 ---
 title: "TLS Certificates"
-description: "How Vectis Mail issues TLS certificates: automatic Let's Encrypt via Traefik, mirrored to Postfix and Dovecot, plus bring-your-own certs and TLS 1.2+."
+description: "How Vectis Mail issues TLS certificates: automatic Let's Encrypt via Traefik, mirrored to Postfix and Dovecot, renewed on its own, with TLS 1.2 or newer."
 faq:
   - q: "Does Vectis Mail handle TLS certificates automatically?"
     a: "Yes. By default Traefik issues a single Let's Encrypt certificate for your mail hostname over the HTTP-01 challenge and renews it automatically. A small cert-extractor sidecar mirrors that certificate into the mail-certs volume so Postfix and Dovecot (SMTP/IMAP/POP3) serve the same cert, reloading them whenever it rotates — no manual intervention."
   - q: "What TLS version does Vectis Mail require?"
     a: "TLS 1.2 is enforced as the minimum across SMTP, IMAP, POP3, and HTTPS; TLS 1.0 and 1.1 are disabled. Submission ports 587 (STARTTLS) and 465 (implicit TLS) require encryption, while inbound port 25 uses opportunistic TLS for interoperability but only allows authentication over TLS."
   - q: "Can I use my own TLS certificate instead of Let's Encrypt?"
-    a: "Yes. Set provider: custom in config.yaml with cert_path and key_path pointing to your PEM-encoded fullchain and key, then run `vectis config apply`. With custom certificates you're responsible for renewal — Vectis won't auto-renew them. This is also the path for wildcard certificates, or when port 80 isn't reachable."
+    a: "Not yet. Vectis Mail uses a Let's Encrypt certificate for your mail hostname, for HTTPS and for the mail services, and renews it automatically. Port 80 must be reachable from the internet for that."
   - q: "How do I issue mail certificates if port 80 is blocked?"
-    a: "Built-in Let's Encrypt issuance uses the HTTP-01 challenge, so port 80 must be reachable from the internet. If you can't open port 80 (or you need a wildcard certificate), obtain a certificate yourself — for example with your own acme.sh or certbot using a DNS-01 challenge — and point Vectis at it with provider: custom in config.yaml. You then own renewal."
+    a: "You need to open port 80. Vectis Mail gets its Let's Encrypt certificate over the HTTP-01 challenge, so port 80 must be reachable from the internet, for the first certificate and for every renewal. Check the firewall on the server and the one of your VPS provider."
   - q: "How do I check when my mail TLS certificate expires?"
-    a: "Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, check the Vectis health API, or run `vectis tls status` on the host. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds."
+    a: "Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, or run `sudo vectis domain check example.com` on the server with one of your domains: its TLS line shows the days left. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds."
 ---
 
 Vectis Mail encrypts all connections by default. A single Let's Encrypt certificate is issued and renewed by Traefik, and Vectis mirrors it to the mail services so HTTPS, SMTP, IMAP, and POP3 all serve the same certificate. There is no separate certificate client to run or babysit.
@@ -61,43 +61,9 @@ Built-in issuance uses HTTP-01, which requires:
 - The hostname publicly resolvable
 - No proxy in front of port 80 that intercepts ACME challenge requests
 
-If you can't meet these (or you need a wildcard certificate), use a **custom certificate** — see below.
+## Custom certificates
 
-## Custom certificates (bring your own)
-
-Use a certificate from another CA, an internal PKI, a wildcard certificate, or one you obtained yourself with a DNS-01 challenge (e.g. via your own acme.sh or certbot) when port 80 isn't reachable.
-
-Set the provider to `custom` in `config.yaml`:
-
-```yaml
-tls:
-  provider: custom
-  cert_path: /etc/vectis/certs/fullchain.pem
-  key_path: /etc/vectis/certs/privkey.pem
-```
-
-The certificate and key files must be:
-
-- PEM-encoded
-- Readable by the Vectis containers (bind-mounted into the appropriate containers)
-- A full chain (your certificate + intermediate certificates) in the cert file
-
-### Applying custom certificates
-
-```bash
-# Copy your certificate files
-cp your-cert.pem /etc/vectis/certs/fullchain.pem
-cp your-key.pem  /etc/vectis/certs/privkey.pem
-
-# Set permissions
-chmod 644 /etc/vectis/certs/fullchain.pem
-chmod 600 /etc/vectis/certs/privkey.pem
-
-# Apply the configuration
-vectis config apply
-```
-
-When using custom certificates, **you are responsible for renewal** — Vectis will not auto-renew them. Replace the files before they expire and run `vectis config apply` to reload.
+Vectis can't use a certificate of your own yet. `config.yaml` accepts `provider: custom` with `cert_path` and `key_path`, but Vectis doesn't use these files: HTTPS then shows a self-signed certificate, and the mail services don't get a new one. Keep `provider: letsencrypt`.
 
 ## TLS enforcement
 
@@ -143,7 +109,6 @@ Traefik enforces TLS 1.2+ for all HTTPS connections. HTTP requests on port 80 ar
 | Mail certificate chain | `/etc/ssl/mail/fullchain.pem` | Postfix, Dovecot |
 | Mail private key | `/etc/ssl/mail/privkey.pem` | Postfix, Dovecot |
 | Traefik ACME storage | `/var/traefik/acme/acme.json` | Traefik |
-| Custom certificates | `/etc/vectis/certs/` | Configured in `config.yaml` |
 
 ## Certificate renewal
 
@@ -162,18 +127,8 @@ openssl s_client -connect mail.example.com:993 -servername mail.example.com </de
 openssl s_client -connect mail.example.com:443 -servername mail.example.com </dev/null 2>/dev/null | \
   openssl x509 -noout -dates
 
-# Check all certs from the host
-vectis tls status
-```
-
-### Custom certificates (manual)
-
-Replace the certificate files and reload:
-
-```bash
-cp new-fullchain.pem /etc/vectis/certs/fullchain.pem
-cp new-privkey.pem   /etc/vectis/certs/privkey.pem
-vectis config apply
+# Check the mail certificate with Vectis (TLS line)
+sudo vectis domain check example.com
 ```
 
 ## Verifying TLS
@@ -233,14 +188,14 @@ If automatic renewal failed, it's almost always a renewal-time HTTP-01 failure a
 
 ```bash
 # Check Traefik's ACME activity
-docker logs vectis-traefik | grep -iE 'acme|renew|error'
+sudo docker logs vectis-traefik | grep -iE 'acme|renew|error'
 
 # Confirm the extractor sees the current cert
-docker logs vectis-cert-extractor
-vectis tls status
+sudo docker logs vectis-cert-extractor
+sudo docker exec vectis-cert-extractor vectis tls status | grep mail:
 ```
 
-Make sure port 80 is still reachable and your DNS still resolves to this server. If you're on a custom certificate, renewal is your responsibility — replace the files and run `vectis config apply`.
+Make sure port 80 is still reachable and your DNS still resolves to this server.
 
 ### TLS handshake failures
 
@@ -271,15 +226,15 @@ TLS 1.2 is enforced as the minimum across SMTP, IMAP, POP3, and HTTPS; TLS 1.0 a
 
 ### Can I use my own TLS certificate instead of Let's Encrypt?
 
-Yes. Set `provider: custom` in `config.yaml` with `cert_path` and `key_path` pointing to your PEM-encoded fullchain and key, then run `vectis config apply`. With custom certificates you're responsible for renewal — Vectis won't auto-renew them. This is also the path for wildcard certificates, or when port 80 isn't reachable.
+Not yet. Vectis Mail uses a Let's Encrypt certificate for your mail hostname, for HTTPS and for the mail services, and renews it automatically. Port 80 must be reachable from the internet for that.
 
 ### How do I issue mail certificates if port 80 is blocked?
 
-Built-in Let's Encrypt issuance uses the HTTP-01 challenge, so port 80 must be reachable from the internet. If you can't open port 80 (or you need a wildcard certificate), obtain a certificate yourself — for example with your own acme.sh or certbot using a DNS-01 challenge — and point Vectis at it with `provider: custom` in `config.yaml`. You then own renewal.
+You need to open port 80. Vectis Mail gets its Let's Encrypt certificate over the HTTP-01 challenge, so port 80 must be reachable from the internet, for the first certificate and for every renewal. Check the firewall on the server and the one of your VPS provider.
 
 ### How do I check when my mail TLS certificate expires?
 
-Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, check the Vectis health API, or run `vectis tls status` on the host. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds.
+Run `openssl s_client -connect mail.example.com:993` piped to `openssl x509 -noout -dates`, or run `sudo vectis domain check example.com` on the server with one of your domains: its TLS line shows the days left. Let's Encrypt certificates last 90 days and Traefik renews them automatically within 30 days of expiry; the cert-extractor mirrors the renewed cert to the mail services within seconds.
 
 ## Next steps
 
