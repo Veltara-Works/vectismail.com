@@ -547,6 +547,8 @@ sudo vectis update rollback --restore-database
 
 The mail stays in any case.
 
+If you have added a domain since the update, click **Reload Config** on the dashboard after the rollback. Until then, mail from that domain is not DKIM-signed. Mail and web restart briefly.
+
 An update that fails is rolled back by itself, with the database if necessary. If that doesn't work either, remove the cause, for example a full disk, and run `sudo vectis update rollback`.
 
 **Flags:**
