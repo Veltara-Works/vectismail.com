@@ -95,7 +95,7 @@ Output is an AES-256-GCM encrypted tarball in `/var/vectis/backups/`. Restore wi
 sudo vectis backup restore /var/vectis/backups/<file> --confirm
 ```
 
-The mail and the DKIM signing need two more steps after that: https://vectismail.com/cli/commands/#vectis-backup-restore
+Accounts, settings and DKIM keys come from the backup, mail is added to what is there. Versions before v0.1.72 need two more steps for mail and DKIM signing: https://vectismail.com/cli/commands/#vectis-backup-restore
 
 See the disaster-recovery runbook in the operator docs: https://github.com/Veltara-Works/vectis/blob/main/docs/notes/disaster-recovery-runbook.md
 

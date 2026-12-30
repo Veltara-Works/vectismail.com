@@ -102,8 +102,8 @@ Postfix and Dovecot **cannot** write to the database. Compromise of those proces
 ## 8. Update model (atomic, rollback-safe)
 
 - `vectis update apply` runs a 6-phase pipeline: **snapshot → migrate → pull → deploy → health-check → complete.**
-- If a phase fails, the previous container images and configuration are brought back automatically.
-- Database migrations are forward-only. A `pg_dump` is taken before every update.
+- If a phase fails, the previous container images and configuration are brought back automatically, and the database if the update had already changed its structure.
+- Database migrations are forward-only; rollback = restore from the `snapshot` phase `pg_dump`.
 - An advisory lock prevents concurrent `apply` operations.
 
 ## 9. What is NOT in scope today
