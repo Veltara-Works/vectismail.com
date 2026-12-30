@@ -78,23 +78,30 @@ sudo vectis install
 **Example output:**
 
 ```
-[1/12] Validating configuration... done
-[2/12] Checking secrets... done
-[3/12] Generating service configurations... done
-[4/12] Creating runtime directories... done
-[5/12] Writing docker-compose.yml... done
-[6/12] Pulling container images... done
-[7/12] Starting Postgres and waiting for it to become healthy... done
-[8/12] Running database migrations... done
-[9/12] Creating initial admin account... done
-[10/12] Starting remaining services... done
-[11/12] Configuring Fail2ban... done
-[12/12] Waiting for DNS to come up so TLS can issue... DNS resolved — triggered cert issuance
+[1/13] Validating configuration... done
+[2/13] Checking secrets... done
+[3/13] Generating service configurations... done
+[4/13] Creating runtime directories... done
+[5/13] Writing docker-compose.yml... done
+[6/13] Pulling container images... done
+[7/13] Starting Postgres and waiting for it to become healthy... done
+[8/13] Running database migrations... done
+[9/13] Writing the spam filter's files... done
+[10/13] Creating initial admin account... done
+[11/13] Starting remaining services... done
+[12/13] Configuring Fail2ban... done
+[13/13] Waiting for DNS to come up so TLS can issue... DNS resolved — triggered cert issuance
+  verifying Let's Encrypt issuance (up to 90s)... issued by R12
+Checking the services (up to 90s)...
 ```
 
 At the end, it shows the admin URL, the admin's email address and password, and the DNS records to publish. Save the password: it is shown only once. The [installation guide](/getting-started/installation/#install) has an example.
 
-**Exit codes:** `0` = install complete, `1` = a step failed. The message says why.
+**Exit codes:** `0` = every service works, or is still starting: the message names those (ClamAV needs a few minutes). `1` = a step failed, or a service doesn't work. The message says which one, and if the admin account was created, it still shows the password. Remove the cause, for example another web server on port 80, and run the same command again: it goes on from there.
+
+On a server that already has this version, you can run the command again: domains, their DKIM signing, the allow and block lists and the admin account stay as they are. It refuses to install another version over the one that is there. To change the version, use [`vectis update apply`](#vectis-update-apply).
+
+Before v0.1.73, don't run `vectis install` again on a server that is in use.
 
 ## Status and health commands
 
@@ -234,7 +241,7 @@ If nothing would change, the output is `No configuration changes pending.`
 
 ### vectis config apply
 
-Applies configuration changes: regenerates config files and triggers the appropriate service reloads or restarts.
+Applies configuration changes: writes the config files that change, and reloads or restarts the services that use them. If the database can't be read, it stops and changes nothing.
 
 ```bash
 sudo vectis config apply
@@ -547,7 +554,7 @@ sudo vectis update rollback --restore-database
 
 The mail stays in any case.
 
-If you have added a domain since the update, click **Reload Config** on the dashboard after the rollback. Until then, mail from that domain is not DKIM-signed. Mail and web restart briefly.
+Domains and allow and block lists that you have added since the update stay in use. Only if you roll back v0.1.72 itself, click **Reload Config** on the dashboard afterwards: until then, mail from a domain added since the update is not DKIM-signed.
 
 An update that fails is rolled back by itself, with the database if necessary. If that doesn't work either, remove the cause, for example a full disk, and run `sudo vectis update rollback`.
 

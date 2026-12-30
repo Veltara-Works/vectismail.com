@@ -29,7 +29,7 @@ curl -fsSL https://get.vectismail.com | sudo bash
 # 2. Check the OS, memory, ports and outbound port 25. Fix what it marks as failed
 sudo vectis preflight
 
-# 3. Start the mail server (12 steps, usually 1-3 minutes)
+# 3. Start the mail server (13 steps, usually 1-3 minutes)
 sudo vectis install
 
 # 4. Open the admin URL it prints, log in and follow the Setup Wizard
@@ -82,7 +82,7 @@ sudo vectis update apply
 
 `vectis update apply` runs the 6-phase atomic orchestrator: snapshot → migrate → pull → deploy → health-check → complete. If any phase fails, it goes back to the previous version automatically.
 
-Use these commands to update a server, not the download script and `vectis install` again.
+Use these commands to update a server. `vectis install` doesn't change the version of a server that is already installed.
 
 ## Pro license activation
 

@@ -182,9 +182,11 @@ This checks OS version, CPU/RAM, port availability (25, 80, 443, 465, 587, 993, 
 sudo vectis install
 ```
 
-This is the heavy lift: 12 steps, usually 1–3 minutes depending on your network speed. It generates service configs, writes the docker-compose file, pulls all images, brings Postgres up first and waits for it to be healthy, runs database migrations, creates the initial admin account, then starts the rest of the stack.
+This is the heavy lift: 13 steps, usually 1–3 minutes depending on your network speed. It generates service configs, writes the docker-compose file, pulls all images, brings Postgres up first and waits for it to be healthy, runs database migrations, creates the initial admin account, then starts the rest of the stack. At the end it checks that every service works.
 
 Each step prints one line. Docker's own output is shown only if a step fails (its last 20 lines, so you can see why); add `--verbose` to watch it live.
+
+If a service doesn't work, the message says which one. Remove the cause and run `sudo vectis install` again: it goes on from there.
 
 When it finishes you'll see:
 
