@@ -141,16 +141,16 @@ To start it again with the same data:
 sudo docker compose -f /etc/vectis/docker-compose.yml up -d
 ```
 
-To delete everything, **including all mail, accounts and backups**, first copy what you want to keep from `/var/vectis/backups/` and `/etc/vectis/secrets.yaml` to another machine. Then:
+To delete everything, **including all mail, accounts and backups. This can't be undone.** If you may need the data again, first run `sudo vectis backup create`, and copy the backup and `/etc/vectis/secrets.yaml` to another machine. Then:
 
 ```bash
-sudo docker compose -f /etc/vectis/docker-compose.yml down --volumes
+sudo docker compose -f /etc/vectis/docker-compose.yml down --volumes --rmi all
 sudo rm -rf /etc/vectis /var/vectis /var/lib/vectis /opt/vectis /usr/local/bin/vectis
 sudo rm -f /etc/fail2ban/jail.d/vectis.conf /etc/fail2ban/filter.d/vectis-postfix.conf /etc/fail2ban/action.d/vectis-docker-user.conf /etc/systemd/system/fail2ban.service.d/vectis.conf
 sudo systemctl daemon-reload && sudo systemctl restart fail2ban
 ```
 
-Docker and Fail2ban themselves stay installed.
+Docker and Fail2ban themselves stay installed. If you set up the timer of `vectis verify`, also run `sudo systemctl disable --now vectis-verify.timer`, then delete `vectis-verify.service` and `vectis-verify.timer` in `/etc/systemd/system/`.
 
 ## Related files
 
