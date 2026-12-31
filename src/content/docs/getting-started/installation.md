@@ -202,9 +202,13 @@ When it finishes you'll see:
      not written to disk, and it will not be recoverable.
      Change it immediately after your first login.
 
+  Webmail:        https://mail.example.com/webmail/
+
   DNS records you must publish now:
     ...
 ```
+
+The webmail address is shown from v0.1.74, if webmail is on. People with a mailbox sign in there with their email address and the password of the mailbox.
 
 > **Copy the admin password before closing the terminal.** It is only ever shown here. The plaintext is not written to disk anywhere — only its Argon2id hash. If you're running the installer in a VPS-provider web terminal, scrollback may be limited or absent, so copy *immediately*.
 

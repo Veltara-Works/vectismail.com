@@ -124,6 +124,12 @@ Once the banner turns green, your server is ready.
 
 You can send a test email from any IMAP client configured with the settings above, or use the API (see below).
 
+### Turn on automatic backups
+
+Automatic backups are off after an installation. From v0.1.74, the last step of the wizard and the dashboard offer **Turn on daily backups**: every day at 2 am, kept on the server for 7 days. You can change this on the **Backups** page, which is also where you turn them on in earlier versions.
+
+Keep a copy of `/etc/vectis/secrets.yaml` outside of the server too. Without it, no backup can be restored on a new one.
+
 ## The admin panel
 
 After the wizard, the left-hand nav gives you access to every aspect of the server.

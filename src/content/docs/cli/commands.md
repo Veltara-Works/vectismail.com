@@ -379,6 +379,8 @@ sudo vectis mailbox add --email alice@example.com --password 'a-long-passphrase'
 | `--display-name NAME` | Full name of the mailbox owner. |
 | `--quota MB` | Quota in megabytes (default 1024). |
 
+From v0.1.74, the name is stored in lower case, and the command refuses an address whose mail would all go to an alias.
+
 ---
 
 ### vectis mailbox remove
