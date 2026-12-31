@@ -150,9 +150,9 @@ To take Pro off one server, for example before you retire it:
 
 This doesn't cancel the subscription. The server reverts immediately to
 Starter mode. **Existing data is
-preserved** — domains, mailboxes, and aliases beyond the Free-tier caps
-remain in place and operational. Only the *creation* of new resources
-past the Starter limits is blocked from that point.
+preserved** — domains and mailboxes beyond the Starter limits remain in
+place and operational. Only the *creation* of new domains and mailboxes
+past those limits is blocked from that point. Aliases have no limit.
 
 Because one tenant subscription covers all your Vectis installs, you
 do **not** need to remove the license to bring up a second install —
