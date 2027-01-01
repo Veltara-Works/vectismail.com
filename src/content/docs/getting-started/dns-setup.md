@@ -97,10 +97,10 @@ If the hostname already has an SPF record, add `a` to it instead of publishing a
 Vectis automatically generates a DKIM key pair when you add a domain. The DNS record is shown in the dashboard under **Domains** → **DKIM**.
 
 ```dns
-default._domainkey.example.com.  IN  TXT  "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSI..."
+202701._domainkey.example.com.  IN  TXT  "v=DKIM1; k=rsa; p=MIIBIjANBgkqh..."
 ```
 
-The selector is `default` by default. The full public key is provided by Vectis — copy it exactly.
+The selector, `202701` in this example, is the year and month in which the key was created. Vectis shows the record name and the full public key: copy both exactly.
 
 ### DMARC Record
 
