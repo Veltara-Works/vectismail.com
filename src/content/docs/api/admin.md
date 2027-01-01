@@ -364,6 +364,7 @@ A new password signs the admin out everywhere and cancels unused password reset 
 |-------|------|-------------|
 | `email` | string | New email address. |
 | `password` | string | New password, 8 to 128 characters. |
+| `current_password` | string | Your current password. Required from v0.1.75 when you change your own `password` or `email`, also with an API key. Not needed to change another admin. |
 | `role` | string | New role. When changing to `domain_admin`, also send `domain_ids`. |
 | `domain_ids` | array | Replaces the domains of a `domain_admin`. |
 | `revoke_api_keys` | boolean | `true` also revokes all API keys of the admin. The response then has the number of revoked keys as `revoked_api_keys`. |
@@ -382,6 +383,9 @@ curl -X PATCH https://mail.example.com/api/v1/admins/0192abc0-... \
 |------|--------|-------------|
 | `NO_FIELDS` | 400 | Nothing to change was sent. |
 | `LAST_SUPER_ADMIN` | 400 | The last super admin can't get another role. |
+| `CURRENT_PASSWORD_REQUIRED` | 400 | You are changing your own password or email address, and `current_password` is missing. |
+| `CURRENT_PASSWORD_INVALID` | 400 | `current_password` is wrong. |
+| `RATE_LIMITED` | 429 | 10 wrong current passwords within 15 minutes. Try again later. |
 
 ### Delete admin
 

@@ -378,6 +378,9 @@ sudo vectis mailbox add --email alice@example.com --password 'a-long-passphrase'
 | `--password PASS` | Password, 8 to 128 characters (required). A shorter or longer one is refused with exit code `2`. |
 | `--display-name NAME` | Full name of the mailbox owner. |
 | `--quota MB` | Quota in megabytes (default 1024). |
+| `--existing-mail ACTION` | What to do with mail and filter rules that an earlier mailbox with this address left on the server: `delete` them, or `keep` them for the new mailbox. From v0.1.75. |
+
+If there is such mail and `--existing-mail` is missing, the command creates nothing and exits with code `1`. Choose `delete` if the address goes to somebody else.
 
 From v0.1.74, the name is stored in lower case, and the command refuses an address whose mail would all go to an alias.
 
@@ -385,7 +388,7 @@ From v0.1.74, the name is stored in lower case, and the command refuses an addre
 
 ### vectis mailbox remove
 
-Deletes a mailbox by email address. Destructive, so it requires `--confirm`. Only the mailbox metadata is removed; the on-disk maildir is owned by Dovecot and left untouched.
+Deletes a mailbox **with all its mail and filter rules**. This can't be undone, so it requires `--confirm`. To keep a copy of the mail, run [`vectis backup create`](#vectis-backup-create) first.
 
 ```bash
 sudo vectis mailbox remove --email alice@example.com --confirm
@@ -397,6 +400,9 @@ sudo vectis mailbox remove --email alice@example.com --confirm
 |------|-------------|
 | `--email ADDRESS` | Mailbox to remove (required). |
 | `--confirm` | Required to proceed with the destructive removal. |
+| `--keep-mail` | Leave the mail and filter rules on the server. A new mailbox with the same address can take them over. |
+
+Up to v0.1.74, this command leaves the mail on the server, and there is no `--keep-mail`.
 
 ---
 

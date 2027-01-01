@@ -60,14 +60,16 @@ Authorization: Bearer vectis_<64 hexadecimal characters>
 - `DELETE /api/v1/domains/{id}`: delete a domain. Refused with 409 while it still has mailboxes or aliases
 - `GET    /api/v1/domains/{id}/dns`: every DNS record to publish (v0.1.74 or newer)
 - `GET    /api/v1/domains/{id}/dkim`: the DKIM record
-- `POST   /api/v1/domains/{id}/dkim/generate`, `POST /api/v1/domains/{id}/dkim/rotate`: create or replace the DKIM key
+- `POST   /api/v1/domains/{id}/dkim/generate`: create the DKIM key of a domain that has none
+- `POST   /api/v1/domains/{id}/dkim/rotate`: create a new DKIM key and get its DNS record. Mail stays signed with the current key (v0.1.75 or newer)
+- `POST   /api/v1/domains/{id}/dkim/activate`: switch to the new key once its record is published. `DELETE /api/v1/domains/{id}/dkim/next` cancels it instead (v0.1.75 or newer)
 - `GET    /api/v1/domains/{id}/deliverability`: check MX, SPF, DKIM, DMARC, and PTR
 - `POST   /api/v1/domains/{id}/verify`: check the ownership record
 
 ### Mailboxes
 
 - `GET    /api/v1/mailboxes?domain_id={id}`: list the mailboxes of a domain
-- `POST   /api/v1/mailboxes`: create a mailbox
+- `POST   /api/v1/mailboxes`: create a mailbox. Refused with 409 if an earlier mailbox with the address left mail, until `existing_mail` is `delete` or `keep` (v0.1.75 or newer)
 - `GET / PATCH /api/v1/mailboxes/{id}`: read or change one (password, display name, quota, active)
 - `DELETE /api/v1/mailboxes/{id}`: delete the mailbox and its mail. Needs the header `X-Confirm-Delete: true`
 

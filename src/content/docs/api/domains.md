@@ -178,8 +178,10 @@ Updates domain settings. Only the fields you include in the request body are cha
 | `reject_threshold` | number/null | **Pro.** Per-domain SMTP reject score. `null` clears the override. |
 | `greylist_enabled` | boolean/null | **Pro.** Per-domain greylisting. `null` returns the domain to the system setting. |
 | `strip_submission_headers` | array/null | **Pro.** Names of extra headers to remove from mail this domain sends (up to 20). `null` or `[]` clears the list. |
-| `dkim_enabled` | boolean | Sign this domain's mail with DKIM. Run `vectis config apply` on the server afterwards. |
-| `dkim_selector` | string | Selector of the current key. The DNS record has to be published under the new name first. Run `vectis config apply` on the server afterwards. To replace the key, [rotate it](#rotate-dkim-key) instead. |
+| `dkim_enabled` | boolean | Sign this domain's mail with DKIM. |
+| `dkim_selector` | string | Another name for the current key. Publish the DNS record under the new name first. To replace the key, [rotate it](#rotate-dkim-key) instead. |
+
+From v0.1.75, DKIM signing follows a change of `active`, `dkim_enabled`, or `dkim_selector` at once. In earlier versions, run `vectis config apply` on the server afterwards.
 
 For the Pro fields, a field you leave out is unchanged, and an explicit `null` clears it so the domain follows the system-wide setting again. Setting a value needs a Pro license; clearing one works on any plan.
 
@@ -197,6 +199,10 @@ curl -X PATCH https://mail.example.com/api/v1/domains/0192abc0-... \
 |------|--------|-------------|
 | `INVALID_THRESHOLD` | 400 | A threshold is outside 0.1&ndash;999.9. |
 | `INVALID_DKIM_SELECTOR` | 400 | The selector is empty, longer than 63 characters, or not a valid DNS name: letters, digits, and hyphens, with dots between the parts. A part can't start or end with a hyphen. |
+| `DKIM_KEY_WAITING` | 409 | The selector can't change while a [new key](#rotate-dkim-key) is waiting. Activate or cancel it first. |
+| `DKIM_SELECTOR_IN_USE` | 409 | The selector belongs to another DKIM key of this domain. |
+| `DKIM_RECORD_NOT_FOUND` | 409 | The current DNS record is published, but the one with the new selector isn't, or the DNS gave no answer. The selector stays as it is. |
+| `DKIM_NOT_APPLIED` | 500 | The change is saved, but the mail filter couldn't load it. Mail is signed as before until **Reload Config** in the dashboard works. |
 | `INVALID_STRIP_HEADERS` | 400 | More than 20 headers, an invalid header name, or a header that can't be removed. |
 | `FEATURE_NOT_AVAILABLE` | 403 | A Pro field was set without a Pro license. |
 | `NOT_FOUND` | 404 | Domain does not exist. |
@@ -277,18 +283,20 @@ curl https://mail.example.com/api/v1/domains/0192abc0-.../dns \
     "domain": "example.com",
     "server": "mail.example.com",
     "records": [
-      { "id": "mx", "type": "MX", "name": "example.com", "value": "mail.example.com", "priority": 10, "required": true },
-      { "id": "spf", "type": "TXT", "name": "example.com", "value": "v=spf1 mx a -all", "required": true },
-      { "id": "dkim", "type": "TXT", "name": "202604._domainkey.example.com", "value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...", "required": true },
-      { "id": "dmarc", "type": "TXT", "name": "_dmarc.example.com", "value": "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; fo=1", "required": false },
-      { "id": "verification", "type": "TXT", "name": "example.com", "value": "vectis-verify=3f9a...", "required": true },
-      { "id": "server_spf", "type": "TXT", "name": "mail.example.com", "value": "v=spf1 a -all", "required": false }
+      { "id": "mx", "type": "MX", "name": "example.com", "value": "mail.example.com", "priority": 10, "required": true, "host": "@", "zone": "example.com" },
+      { "id": "spf", "type": "TXT", "name": "example.com", "value": "v=spf1 mx a -all", "required": true, "host": "@", "zone": "example.com" },
+      { "id": "dkim", "type": "TXT", "name": "202604._domainkey.example.com", "value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...", "required": true, "host": "202604._domainkey", "zone": "example.com" },
+      { "id": "dmarc", "type": "TXT", "name": "_dmarc.example.com", "value": "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; fo=1", "required": false, "host": "_dmarc", "zone": "example.com" },
+      { "id": "verification", "type": "TXT", "name": "example.com", "value": "vectis-verify=3f9a...", "required": true, "host": "@", "zone": "example.com" },
+      { "id": "server_spf", "type": "TXT", "name": "mail.example.com", "value": "v=spf1 a -all", "required": false, "host": "mail", "zone": "example.com" }
     ]
   }
 }
 ```
 
+- `host` is the short name most DNS providers ask for, because they add the domain in `zone` themselves. `@` stands for that domain itself. Both are left out if the server can't tell which domain your provider manages. From v0.1.75.
 - `dkim` is missing while the domain has no key.
+- `dkim_next` is the record of a [new DKIM key](#rotate-dkim-key) that waits to replace the current one. From v0.1.75.
 - `verification` is there until the domain is [verified](#verify-domain-ownership).
 - `server_spf` is for the server's own hostname, which sends [system emails such as password resets](/guides/deliverability/#spf-for-the-servers-own-hostname). It is missing if the domain is the hostname itself.
 
@@ -328,9 +336,11 @@ A domain without a key gets HTTP 404 with the code `DKIM_NOT_CONFIGURED`.
 POST /api/v1/domains/{id}/dkim/generate
 ```
 
-Creates the DKIM key for a domain that doesn't have one, for example after `vectis domain add --no-dkim`. The selector is the current year and month. Publish the DNS record from the response, which has the same fields as [Get DKIM record](#get-dkim-record), then run `vectis config apply` on the server to start signing.
+Creates the DKIM key for a domain that doesn't have one, for example after `vectis domain add --no-dkim`. The selector is the current year and month. Mail is signed with the key at once, so publish the DNS record from the response right away. It has the same fields as [Get DKIM record](#get-dkim-record).
 
-Don't use this endpoint for a domain that already has a key. [Rotate the key](#rotate-dkim-key) instead, so that the old and the new DNS record can exist side by side. In the month the key was created, this endpoint overwrites that key, and signatures fail until the DNS record is updated. In a later month, it creates a new key with a new selector, and the steps for a rotation apply.
+If the domain already has a key, the answer is `DKIM_KEY_EXISTS` (409), and nothing changes. [Rotate the key](#rotate-dkim-key) instead.
+
+Up to v0.1.74, this endpoint also replaces an existing key, and a new key is used only after `vectis config apply`.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate \
@@ -339,18 +349,21 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/generate 
 
 ## Rotate DKIM key
 
+Replacing a DKIM key takes two requests, so that no mail is signed with a key whose DNS record isn't published yet. This needs v0.1.75 or newer. You can do the same on the **Domains** page of the [dashboard](/guides/dkim-spf-dmarc/#dkim-key-rotation).
+
+1. [Create the new key](#create-the-new-key) and publish its DNS record. Keep the old record.
+2. [Activate the new key](#activate-the-new-key) once its record is in the DNS.
+3. Remove the old record after about a week, when mail signed with the old key has been delivered.
+
+Up to v0.1.74, there is no second request: the server switches to the new key the next time it writes its mail configuration. [Update](/cli/commands/#update-commands) before you rotate a key.
+
+### Create the new key
+
 ```
 POST /api/v1/domains/{id}/dkim/rotate
 ```
 
-Creates a new DKIM key under a new selector: the current year and month followed by `r`. The server keeps signing with the old key until it writes its mail configuration again. That happens when you run `vectis config apply`, when you apply the configuration in the dashboard, when a domain is added or deleted through the API or the dashboard, and when Vectis is updated. To rotate without failed signatures:
-
-1. Call this endpoint and publish the DNS record from the response right away. Keep the old record.
-2. Wait until the new record is visible, for example with `dig TXT 202604r._domainkey.example.com +short`. Until then, avoid everything listed above.
-3. Run `vectis config apply` on the server. New mail is now signed with the new key.
-4. Remove the old record after a week, when mail signed with the old key has been delivered.
-
-Don't rotate the same domain twice in one calendar month (UTC). The second key gets the same selector and overwrites the first one, so signatures fail until you replace the DNS record.
+Creates the new key under a new selector and returns its DNS record. Mail stays signed with the current key. While a new key is waiting, the same one is returned again.
 
 ```bash
 curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/rotate \
@@ -368,6 +381,58 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/rotate \
     "key_path": "/var/vectis/dkim/example.com/202604r.key"
   }
 }
+```
+
+A domain without a key gets `DKIM_NOT_CONFIGURED` (404). [Generate one](#generate-dkim-key) instead.
+
+### Activate the new key
+
+```
+POST /api/v1/domains/{id}/dkim/activate
+```
+
+Looks for the new record in the public DNS and then signs with the new key at once.
+
+```bash
+curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../dkim/activate \
+  -H "Authorization: Bearer vectis_abc123..."
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "selector": "202604r",
+    "old_selector": "202604",
+    "old_dns_name": "202604._domainkey.example.com"
+  }
+}
+```
+
+`old_dns_name` is the record to remove after about a week.
+
+To switch without looking for the record, send `{"force": true}`. Receivers can't check the signatures until the record is published, so mail may go to spam or be rejected.
+
+**Errors:**
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `DKIM_RECORD_NOT_FOUND` | 409 | The record isn't in the DNS yet, has another value, or couldn't be looked up. Mail is still signed with the current key. |
+| `NO_NEXT_DKIM_KEY` | 409 | No new key is waiting. |
+| `DKIM_NOT_APPLIED` | 500 | The change is saved, but the mail filter couldn't load it. Mail is signed as before until **Reload Config** in the dashboard works. Keep the old DNS record. |
+
+### Cancel the new key
+
+```
+DELETE /api/v1/domains/{id}/dkim/next
+```
+
+Drops the new key. Mail stays signed with the current one. Without a waiting key, the answer is `NO_NEXT_DKIM_KEY` (409).
+
+```bash
+curl -X DELETE https://mail.example.com/api/v1/domains/0192abc0-.../dkim/next \
+  -H "Authorization: Bearer vectis_abc123..."
 ```
 
 ## Deliverability check
@@ -405,7 +470,7 @@ curl https://mail.example.com/api/v1/domains/0192abc0-.../deliverability \
 }
 ```
 
-`status` is `pass`, `warn`, or `fail`. `value` is what was found, and `hint` says what to do about a problem.
+`status` is `pass`, `warn`, or `fail`. `value` is what was found, and `hint` says what to do about a problem. From v0.1.75, `DKIM` passes only if the key in the DNS is the one the server signs with.
 
 ## Related
 

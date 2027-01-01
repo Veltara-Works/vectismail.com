@@ -25,7 +25,7 @@ howToSteps:
 
 Proper DNS configuration is essential for email deliverability. This guide covers all the records you need.
 
-> **Tip:** You usually don't have to construct these by hand. When you add a domain in the [Setup Wizard](/getting-started/first-domain/#step-2--publish-dns-records), Vectis generates every record below pre-filled for your domain, with a **Copy Value** button on each:
+> **Tip:** You usually don't have to construct these by hand. When you add a domain in the [Setup Wizard](/getting-started/first-domain/#step-2--publish-dns-records), Vectis shows the records for your domain with your values, ready to copy:
 >
 > ![Setup Wizard step 2 — DNS records with Copy Value buttons for MX, SPF, DKIM, DMARC, and Verification TXT](/screenshots/installation/03-wizard-step2-dns-records.png)
 >
@@ -41,6 +41,8 @@ For a domain `example.com` on a server at `mail.example.com` (`203.0.113.10`), p
 4. **[SPF record](#spf-record)** — authorises your mail server's IP to send for the domain.
 5. **[DKIM record](#dkim-record)** — published from the public key the admin UI prints when you add the domain.
 6. **[DMARC record](#dmarc-record)** — policy + reporting address.
+
+The examples on this page show full names. Most DNS providers add your domain themselves: there, enter `_dmarc` instead of `_dmarc.example.com`, and `@` for `example.com` itself.
 
 After publishing all records, [verify them](#verification) and address any issues from [common pitfalls](#common-issues).
 

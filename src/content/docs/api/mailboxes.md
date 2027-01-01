@@ -86,6 +86,7 @@ Creates a new mailbox. The password is hashed with Argon2id before storage. A Ma
 | `password` | string | Yes | -- | Plaintext password, 8 to 128 characters (hashed server-side with Argon2id). |
 | `display_name` | string | No | _(none)_ | Full name of the mailbox owner. |
 | `quota_mb` | integer | No | `1024` | Mailbox quota in megabytes. |
+| `existing_mail` | string | No | _(none)_ | What to do with mail and filter rules that an earlier mailbox with this address left on the server: `delete` them, or `keep` them for the new mailbox. Use `delete` if the address goes to somebody else. From v0.1.75. |
 
 A new mailbox is always active. To deactivate it, [update it](#update-mailbox).
 
@@ -145,6 +146,8 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 | `LIMIT_EXCEEDED` | 403 | The mailbox limit is reached on Starter: 25, or the domain's `max_mailboxes` if that is lower. |
 | `MAILBOX_EXISTS` | 409 | Mailbox already exists for this local_part and domain. |
 | `ALIAS_EXISTS` | 409 | An alias with this address would take all the mail of the mailbox (from v0.1.74). |
+| `OLD_MAIL_EXISTS` | 409 | An earlier mailbox with this address left mail or filter rules. Send the request again with `existing_mail` (from v0.1.75). |
+| `INVALID_EXISTING_MAIL` | 400 | `existing_mail` is neither `delete` nor `keep`. |
 
 ## Get mailbox
 
@@ -200,7 +203,7 @@ curl -X PATCH https://mail.example.com/api/v1/mailboxes/0192abc0-... \
 DELETE /api/v1/mailboxes/{id}
 ```
 
-Deletes a mailbox **and all mail stored in it**. This can't be undone. Requires the `X-Confirm-Delete: true` header to prevent accidental deletion.
+Deletes a mailbox **with all its mail and filter rules**. This can't be undone. Requires the `X-Confirm-Delete: true` header to prevent accidental deletion.
 
 There is no `archive` option, although an earlier version of this page described one. Up to v0.1.69, the server ignores it and deletes the mail. Newer versions refuse such a request (`ARCHIVE_NOT_SUPPORTED`) and delete nothing. To keep the mail, save a copy first: download it with an IMAP client, or run [`vectis backup create`](/cli/commands/#vectis-backup-create) on the server.
 
