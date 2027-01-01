@@ -127,6 +127,8 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 
 - The domain must exist and be active.
 - `local_part` must be unique within the domain and at most 64 characters long. It can contain the letters `a`&ndash;`z` and `A`&ndash;`Z`, digits, and the characters ``. ! # $ % & ' * + = ? ^ _ ` { | } ~ -``. Everything else is refused, including spaces, `/`, `@`, and accented letters.
+- From v0.1.74, `local_part` is stored in lower case: `Alice` becomes `alice`. Mail to `Alice@example.com` arrives in the same mailbox.
+- From v0.1.74, no active alias may take all the mail of the new address. Delete such an alias first, or add the mailbox's address to its destinations.
 - If the domain has `max_mailboxes` set, creation fails once that limit is reached. Starter includes up to 25 mailboxes per domain.
 
 **Errors:**
@@ -142,6 +144,7 @@ curl -X POST https://mail.example.com/api/v1/mailboxes \
 | `MAILBOX_LIMIT_REACHED` | 403 | The domain's `max_mailboxes` is reached (Pro and Enterprise). |
 | `LIMIT_EXCEEDED` | 403 | The mailbox limit is reached on Starter: 25, or the domain's `max_mailboxes` if that is lower. |
 | `MAILBOX_EXISTS` | 409 | Mailbox already exists for this local_part and domain. |
+| `ALIAS_EXISTS` | 409 | An alias with this address would take all the mail of the mailbox (from v0.1.74). |
 
 ## Get mailbox
 
@@ -171,7 +174,7 @@ Updates mailbox settings. Only include the fields you want to change.
 | `password` | string | New password, 8 to 128 characters (hashed server-side with Argon2id). A shorter or longer one is refused with `WEAK_PASSWORD` (400). |
 | `display_name` | string | Updated display name. |
 | `quota_mb` | integer | New quota in megabytes. |
-| `active` | boolean | Enable or disable the mailbox. |
+| `active` | boolean | Enable or disable the mailbox. From v0.1.74, enabling is refused with `ALIAS_EXISTS` (409) while an alias would take all its mail. |
 
 **Example -- update quota and display name:**
 

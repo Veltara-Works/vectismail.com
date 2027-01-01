@@ -143,7 +143,8 @@ Set `source_local_part` to an empty string `""` to create a catch-all alias.
 **Validation rules:**
 
 - The domain must exist.
-- `source_local_part` must be unique within the domain (only one alias per source address).
+- `source_local_part` must be unique within the domain (only one alias per source address). From v0.1.74, it is stored in lower case.
+- From v0.1.74, an alias can't take all the mail of an active mailbox with the same address. To forward a copy and keep the mail, add the mailbox's own address to `destination`. To forward without a copy, use a filter rule of the mailbox, or switch the mailbox off.
 - Aliases cannot chain -- a destination can't itself be an alias on this server. This is checked when you create an alias, not when you update it.
 - `destination` can be a local mailbox address or an external address (or a mix).
 
@@ -158,6 +159,7 @@ Set `source_local_part` to an empty string `""` to create a catch-all alias.
 | `DESTINATION_TOO_LONG` | 400 | `destination` is longer than 4,000 characters. |
 | `FORBIDDEN` | 403 | You don't have access to this domain. |
 | `ALIAS_EXISTS` | 409 | An alias with this source_local_part already exists on the domain. |
+| `MAILBOX_EXISTS` | 409 | An active mailbox has this address, and the alias would take all its mail (from v0.1.74). |
 
 ## Get alias
 
@@ -195,6 +197,8 @@ curl -X PATCH https://mail.example.com/api/v1/aliases/0192abc0-... \
   -H "Content-Type: application/json" \
   -d '{"destination": "alice@example.com,carol@example.com", "active": true}'
 ```
+
+From v0.1.74, a change after which the alias would take all the mail of an active mailbox with the same address is refused with `MAILBOX_EXISTS` (409). An alias that already does so keeps working and can still be edited.
 
 ## Delete alias
 

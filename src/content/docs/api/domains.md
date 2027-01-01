@@ -126,7 +126,7 @@ curl -X POST https://mail.example.com/api/v1/domains \
 }
 ```
 
-`dkim` and `dns` contain the TXT records to publish: the DKIM record under `dns_name`, SPF on the domain itself, and DMARC on `_dmarc.<domain>`.
+`dkim` and `dns` contain the TXT records to publish: the DKIM record under `dns_name`, SPF on the domain itself, and DMARC on `_dmarc.<domain>`. From v0.1.74, [Get DNS records](#get-dns-records) returns the complete list, including MX.
 
 **What happens on creation:**
 
@@ -255,6 +255,44 @@ curl -X POST https://mail.example.com/api/v1/domains/0192abc0-.../verify \
 ```
 
 When the record is found, `verification_status` is `verified` and `found` is `true`. An unknown domain ID gets `DOMAIN_NOT_FOUND` (404).
+
+## Get DNS records
+
+```
+GET /api/v1/domains/{id}/dns
+```
+
+Returns every DNS record to publish for the domain, as the Setup Wizard shows them. Needs v0.1.74 or newer.
+
+```bash
+curl https://mail.example.com/api/v1/domains/0192abc0-.../dns \
+  -H "Authorization: Bearer vectis_abc123..."
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "domain": "example.com",
+    "server": "mail.example.com",
+    "records": [
+      { "id": "mx", "type": "MX", "name": "example.com", "value": "mail.example.com", "priority": 10, "required": true },
+      { "id": "spf", "type": "TXT", "name": "example.com", "value": "v=spf1 mx a -all", "required": true },
+      { "id": "dkim", "type": "TXT", "name": "202604._domainkey.example.com", "value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqh...", "required": true },
+      { "id": "dmarc", "type": "TXT", "name": "_dmarc.example.com", "value": "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; fo=1", "required": false },
+      { "id": "verification", "type": "TXT", "name": "example.com", "value": "vectis-verify=3f9a...", "required": true },
+      { "id": "server_spf", "type": "TXT", "name": "mail.example.com", "value": "v=spf1 a -all", "required": false }
+    ]
+  }
+}
+```
+
+- `dkim` is missing while the domain has no key.
+- `verification` is there until the domain is [verified](#verify-domain-ownership).
+- `server_spf` is for the server's own hostname, which sends [system emails such as password resets](/guides/deliverability/#spf-for-the-servers-own-hostname). It is missing if the domain is the hostname itself.
+
+An unknown domain ID gets `NOT_FOUND` (404).
 
 ## Get DKIM record
 
