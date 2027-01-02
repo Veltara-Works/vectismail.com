@@ -153,19 +153,14 @@ Copy the full value from the Vectis dashboard or CLI output. The public key is a
 
 You can replace the DKIM key without failed signatures. The old and the new DNS record exist side by side for a while, because each key has its own selector:
 
-1. Create the new key with the API. The response contains the new DNS record:
+1. In the dashboard, open **Domains**, click **DKIM key** next to the domain, then **Replace the key**. Vectis creates the new key and shows its DNS record. Mail stays signed with the old key.
+2. Add the new record to your DNS, and keep the old one.
+3. Click **Switch to the new key**. Vectis looks for the new record first, and switches only if it finds it. New records can take some hours to appear, and nothing changes in the meantime.
+4. Remove the old record after about a week, when mail signed with the old key has been delivered.
 
-   ```bash
-   curl -X POST https://mail.example.com/api/v1/domains/DOMAIN_ID/dkim/rotate \
-     -H "Authorization: Bearer YOUR_TOKEN"
-   ```
+To stop before step 3, click **Keep the old key**. Scripts can do the same with the [API](/api/domains/#rotate-dkim-key).
 
-2. Publish the new record right away, and keep the old one. The server still signs with the old key.
-3. Wait until the new record is visible, for example with `dig TXT 202612r._domainkey.example.com +short`.
-4. Run `vectis config apply` on the server. New mail is now signed with the new key.
-5. Remove the old record after a week, when mail signed with the old key has been delivered.
-
-Between steps 1 and 3, don't add or delete a domain, apply the configuration in the dashboard, or update Vectis: each of these also makes the server switch to the new key. Rotate a domain at most once per calendar month. See the [API reference](/api/domains/#rotate-dkim-key) for the details.
+This needs v0.1.75 or newer. Earlier versions can switch to a new key before its record is published, so [update](/cli/commands/#update-commands) first.
 
 ### Verify DKIM
 

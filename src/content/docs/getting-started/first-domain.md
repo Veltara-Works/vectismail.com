@@ -14,7 +14,7 @@ howToSteps:
     text: Copy the MX, SPF, DKIM, and DMARC records the wizard generates and publish them at your domain registrar.
   - name: Verify domain ownership
     url: "#step-3--verify-domain-ownership"
-    text: Publish the verification TXT record the wizard prints, then click Verify in the wizard.
+    text: Publish the verification TXT record the wizard shows, then click Verify Now. Mail works without this step, so it can wait.
   - name: Create your first mailbox
     url: "#step-4--create-your-first-mailbox"
     text: Create a mailbox on the new domain (for example, you@example.com) so you have something to send from and receive into.
@@ -33,7 +33,7 @@ After [installing Vectis Mail](/getting-started/installation/), open the admin U
 1. **[Log in](#log-in)** to the admin UI with the credentials from the install banner.
 2. **[Add your domain](#step-1--add-your-domain)** in the Setup Wizard.
 3. **[Publish DNS records](#step-2--publish-dns-records)** (MX, SPF, DKIM, DMARC).
-4. **[Verify domain ownership](#step-3--verify-domain-ownership)** with the verification TXT record.
+4. **[Verify domain ownership](#step-3--verify-domain-ownership)** with the verification TXT record. This step can wait.
 5. **[Create your first mailbox](#step-4--create-your-first-mailbox)** for the new domain.
 6. **[Deliverability review](#step-5--deliverability-review)** with a free GlockApps test.
 7. **[Connect your mail app](#connect-your-mail-app)** with the IMAP / SMTP settings the wizard prints.
@@ -60,7 +60,9 @@ Click **Create Domain**. Vectis generates a fresh DKIM key pair for the domain a
 
 ### Step 2 — Publish DNS records
 
-The wizard shows every record you need to add at your domain's DNS provider (registrar or Cloudflare, depending on where your nameservers point). Each block has a **Copy Value** button.
+The wizard shows every record you need to add at your domain's DNS provider (registrar or Cloudflare, depending on where your nameservers point). Copy each record from there.
+
+Most DNS providers add your domain to the name of a record themselves. There, enter only the part in front of the domain, such as `_dmarc`, and `@` for the domain itself. From v0.1.75, the wizard shows this short name where it can tell it, with the full name below it, and has a **Copy** button for each name and value. If your provider shows the domain twice after saving, as in `_dmarc.example.com.example.com`, shorten the name.
 
 ![Step 2: DNS records — MX, SPF, DKIM, DMARC, and Verification TXT — with Copy Value buttons](/screenshots/installation/03-wizard-step2-dns-records.png)
 
@@ -70,9 +72,9 @@ The wizard shows every record you need to add at your domain's DNS provider (reg
 | **SPF** | Which servers are allowed to send as this domain | required |
 | **DKIM** | Public half of the signing key (validates message integrity) | required |
 | **DMARC** | Policy for receivers when SPF/DKIM fail | recommended |
-| **Verification TXT** | Proves you own the domain before Vectis will send from it | required |
+| **Verification TXT** | Marks the domain as verified in Vectis. Mail works without it | can wait |
 
-DNS changes typically propagate in under a minute at Cloudflare, but up to 24 hours at slower providers. Once all five records are live, click **Continue to Verification**.
+DNS changes typically propagate in under a minute at Cloudflare, but up to 24 hours at slower providers. You don't have to wait for that: click **Continue to Verification**.
 
 ### Step 3 — Verify domain ownership
 
@@ -81,6 +83,8 @@ Vectis queries your DNS for the `vectis-verify=…` TXT record. If it finds a ma
 ![Step 3: Verify Domain Ownership screen with Verify Now button](/screenshots/installation/04-wizard-step3-verify.png)
 
 If the TXT record hasn't propagated yet, you'll see an error — wait 30 seconds and click **Verify Now** again. You can also step back to review the record value.
+
+Sending and receiving mail doesn't depend on this step. From v0.1.75, **Continue without verifying** takes you to the next step, and you can verify the domain later on the **Domains** page.
 
 ### Step 4 — Create your first mailbox
 
@@ -142,13 +146,13 @@ Live system health — container status, domain counts, pending config reloads.
 
 ### Domains
 
-Every mail domain you've added, with verification state, DKIM selector, and creation date. Delete from here (mailboxes must be removed first).
+Every mail domain you've added, with verification state, DKIM selector, and creation date. Delete from here (mailboxes must be removed first). From v0.1.75, you can also see a domain's DKIM record here and [replace its key](/guides/dkim-spf-dmarc/#dkim-key-rotation).
 
 ![Domains page listing sysadmin1001.com as verified with DKIM configured](/screenshots/installation/10-domains.png)
 
 ### Mailboxes
 
-All mailboxes, filtered by domain. From here you can view each user's mailbox (as an admin), reset their password, or delete the account.
+All mailboxes, filtered by domain. From here you can view each user's mailbox (as an admin), reset their password, or delete the account with all its mail.
 
 ![Mailboxes page listing john.doe@sysadmin1001.com with View as User, Reset Password, and Delete actions](/screenshots/installation/11-mailboxes.png)
 
